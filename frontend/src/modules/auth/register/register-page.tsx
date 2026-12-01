@@ -1,24 +1,15 @@
 'use client'
 
-import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-
 import { APP_ROUTES } from '@/shared/config/routes'
-import { useResolvedAuthSession } from '../auth-session'
+import { SessionCheckNotice, useAuthEntryPage } from '../auth-entry'
 import { AuthShell } from '../auth-shell'
 import { RegisterForm } from './register-form'
 
 export function RegisterPage() {
-    const router = useRouter()
-    const { isAuthenticated, isLoading } = useResolvedAuthSession()
+    const { isCheckingSession, isRedirecting } = useAuthEntryPage()
 
-    useEffect(() => {
-        if (isAuthenticated) {
-            router.replace(APP_ROUTES.dashboard)
-        }
-    }, [isAuthenticated, router])
-
-    if (isLoading || isAuthenticated) {
+    // Con sesión activa no se muestra el formulario: la redirección al dashboard ya está en curso.
+    if (isRedirecting) {
         return null
     }
 
@@ -37,6 +28,7 @@ export function RegisterPage() {
             switchLabel="Inicia sesión"
             switchHref={APP_ROUTES.login}
         >
+            {isCheckingSession ? <SessionCheckNotice /> : null}
             <RegisterForm />
         </AuthShell>
     )

@@ -29,6 +29,7 @@ import {
 } from '../auth.api'
 import { clearPasswordResetHandoff, maskEmailAddress, peekPasswordResetHandoff, type PasswordResetHandoff } from '../auth.storage'
 import { useFlowGuard } from '../flow-guard'
+import { SpamFolderHint, useBackendWarmupOnMount } from '../auth-entry'
 import { OneTimeCodeInput } from '../one-time-code-input'
 import { isCompleteCode } from '../one-time-code'
 import {
@@ -154,6 +155,7 @@ function StepRail({ step }: { step: StepId }) {
 }
 
 export function ForgotPasswordFlow() {
+    useBackendWarmupOnMount()
     const handoff = usePasswordResetHandoff()
     const guard = useFlowGuard()
     const [handoffDismissed, setHandoffDismissed] = useState(false)
@@ -665,6 +667,7 @@ export function ForgotPasswordFlow() {
                                 setRequestError(null)
                             }}
                         />
+                        <SpamFolderHint />
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-2">

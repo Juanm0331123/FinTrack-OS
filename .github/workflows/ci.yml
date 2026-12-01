@@ -126,6 +126,8 @@ jobs:
       QA_ACCESS_TTL: 40s
       QA_ACCESS_TTL_SECONDS: '40'
       QA_CDP_PORT: '9334'
+      # El primer arranque de Chrome en el runner compartido puede superar los 30 s por defecto.
+      QA_CHROME_STARTUP_TIMEOUT_MS: '60000'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
