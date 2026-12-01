@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url'
 import { CHROME_PATH, launchChrome, newContext, openPage } from './cdp.mjs'
 
 const runner = fileURLToPath(new URL('./run.mjs', import.meta.url))
+// Chrome puede seguir escribiendo en su perfil un instante después de cerrarse.
+const PROFILE_CLEANUP = { force: true, maxRetries: 10, recursive: true, retryDelay: 100 }
 const titles = {
     '/login': 'Accede a tu espacio financiero',
     '/register': 'Crea tu acceso',
@@ -51,7 +53,7 @@ async function invoke(t, { only = 'F-UI-07', html, inaccessible = false, previou
     await unavailable.close()
     t.after(async () => {
         await app.close()
-        await rm(out, { force: true, recursive: true })
+        await rm(out, PROFILE_CLEANUP)
     })
 
     if (previous) {
@@ -164,7 +166,7 @@ test('navigation permits internal authentication redirects and rejects a differe
         await browser?.close()
         await app.close()
         await external.close()
-        await rm(out, { force: true, recursive: true })
+        await rm(out, PROFILE_CLEANUP)
     })
     browser = await launchChrome({ port, profileDir: join(out, 'profile') })
     context = await newContext(browser)
@@ -223,7 +225,7 @@ process.on('SIGINT', stop)
         }
 
         await app.close()
-        await rm(out, { force: true, recursive: true, maxRetries: 10, retryDelay: 100 })
+        await rm(out, PROFILE_CLEANUP)
     })
     browser = await launchChrome({ port, profileDir: join(out, 'profile'), command: [process.execPath, wrapper, CHROME_PATH] })
     context = await newContext(browser)
@@ -246,7 +248,7 @@ test('an early launcher exit reports bounded diagnostics without printing a secr
         if (previousTimeout === undefined) delete process.env.QA_CHROME_STARTUP_TIMEOUT_MS
         else process.env.QA_CHROME_STARTUP_TIMEOUT_MS = previousTimeout
         delete process.env.QA_DIAGNOSTIC_TEST_TOKEN
-        await rm(out, { force: true, recursive: true })
+        await rm(out, PROFILE_CLEANUP)
     })
     const error = await launchChrome({
         port,
