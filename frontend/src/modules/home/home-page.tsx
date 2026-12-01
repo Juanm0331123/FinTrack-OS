@@ -1,3 +1,4 @@
+import { LandingSessionPrefetch } from './home-auth-actions'
 import { LandingAccess } from './landing-access'
 import { LANDING_ANCHORS } from './landing-content'
 import { LandingFaq } from './landing-faq'
@@ -34,6 +35,7 @@ export function HomePage() {
             </main>
             <LandingFooter />
             <LandingStructuredData />
+            <LandingSessionPrefetch />
         </div>
     )
 }

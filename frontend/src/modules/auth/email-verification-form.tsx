@@ -21,6 +21,7 @@ import type {
     AuthenticatedResponse,
     PendingVerificationState,
 } from './auth.types'
+import { SpamFolderHint } from './auth-entry'
 import { useFlowGuard } from './flow-guard'
 import { OneTimeCodeInput } from './one-time-code-input'
 import { isCompleteCode } from './one-time-code'
@@ -259,6 +260,7 @@ export function EmailVerificationForm({
                         error={Boolean(errorMessage)}
                         onChange={handleCodeChange}
                     />
+                    <SpamFolderHint />
                 </div>
 
                 {askForPassword ? (
