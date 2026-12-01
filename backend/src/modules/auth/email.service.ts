@@ -9,6 +9,7 @@ import {
     renderEmailChangedNotice,
     renderPasswordResetCode,
     renderVerificationCode,
+    TRANSACTIONAL_EMAIL_HEADERS,
     type RenderedEmail,
 } from './email.templates.ts'
 
@@ -78,6 +79,7 @@ class ResendEmailProvider implements EmailProvider {
             response = await fetch('https://api.resend.com/emails', {
                 body: JSON.stringify({
                     from: this.from,
+                    headers: TRANSACTIONAL_EMAIL_HEADERS,
                     html: message.html,
                     subject: message.subject,
                     text: message.text,
@@ -129,6 +131,7 @@ class GmailEmailProvider implements EmailProvider {
         try {
             await this.transporter.sendMail({
                 from: this.from,
+                headers: { ...TRANSACTIONAL_EMAIL_HEADERS },
                 html: message.html,
                 subject: message.subject,
                 text: message.text,
@@ -188,21 +191,24 @@ export class EmailService {
     }
 
     sendVerificationCodeEmail(input: CodeEmailInput) {
-        return this.getProvider().send({ ...renderVerificationCode(input), to: input.email })
+        return this.getProvider().send({ ...renderVerificationCode({ ...input, appUrl: env.frontendAppUrl }), to: input.email })
     }
 
     sendPasswordResetCodeEmail(input: CodeEmailInput) {
-        return this.getProvider().send({ ...renderPasswordResetCode(input), to: input.email })
+        return this.getProvider().send({ ...renderPasswordResetCode({ ...input, appUrl: env.frontendAppUrl }), to: input.email })
     }
 
     sendEmailChangeCodeEmail(input: CodeEmailInput) {
-        return this.getProvider().send({ ...renderEmailChangeCode(input), to: input.email })
+        return this.getProvider().send({ ...renderEmailChangeCode({ ...input, appUrl: env.frontendAppUrl }), to: input.email })
     }
 
     // Aviso al correo anterior. Es informativo: si falla, el cambio ya está confirmado.
     async sendEmailChangedNotice(input: { firstName: string; newEmail: string; previousEmail: string }) {
         try {
-            await this.getProvider().send({ ...renderEmailChangedNotice(input), to: input.previousEmail })
+            await this.getProvider().send({
+                ...renderEmailChangedNotice({ ...input, appUrl: env.frontendAppUrl }),
+                to: input.previousEmail,
+            })
         } catch (error) {
             logger.warn('email_change_notice_failed', describeError(error))
         }
