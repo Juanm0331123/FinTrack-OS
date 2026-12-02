@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { withTransaction, type TransactionClient } from '../../config/prisma.ts'
 import { accountNameKey, lockUserFinance } from './finance.repository.ts'
 import { FINANCE_LIMITS } from './finance.service.ts'
-import { DEBT_STRATEGIES, ENTRY_CATEGORIES, LEFTOVER_DESTINATIONS } from './finance.types.ts'
+import { DEBT_STRATEGIES, ENTRY_CATEGORIES, INCOME_MODES, LEFTOVER_DESTINATIONS, PAY_FREQUENCIES } from './finance.types.ts'
 import { roundHalfUpToCents } from './money.ts'
 
 // Importación de un libro completo (scripts/import-workbook.ts). Todo el archivo se valida antes
@@ -62,8 +62,14 @@ const sheetSchema = z
         benefitsOverride: amount.nullable(),
         disabilityIncome: amount.nullable(),
         entries: z.array(entrySchema).max(300, 'un mes admite hasta 300 filas'),
+        // El libro de Excel siempre parte del salario base: un archivo sin modo queda en DETAILED,
+        // aunque las hojas nuevas de la app nazcan en NET.
+        incomeMode: z.enum(INCOME_MODES).default('DETAILED'),
         leftoverDestination: z.enum(LEFTOVER_DESTINATIONS),
+        netPayFirst: amount.default(0),
+        netPaySecond: amount.default(0),
         otherDeductions: amount,
+        payFrequency: z.enum(PAY_FREQUENCIES).default('MONTHLY'),
         previousLeftover: amount,
         salary: amount,
         transportAllowance: amount,

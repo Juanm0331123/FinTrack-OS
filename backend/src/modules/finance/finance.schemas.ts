@@ -3,7 +3,9 @@ import {
     DEBT_STATUSES,
     DEBT_STRATEGIES,
     ENTRY_CATEGORIES,
+    INCOME_MODES,
     LEFTOVER_DESTINATIONS,
+    PAY_FREQUENCIES,
 } from './finance.types.ts'
 import { roundHalfUpTo, roundHalfUpToCents } from './money.ts'
 
@@ -160,9 +162,13 @@ export const updateSheetSchema = z.object({
         .object({
             benefitsOverride: nullableAmountSchema.optional(),
             disabilityIncome: nullableAmountSchema.optional(),
+            incomeMode: z.enum(INCOME_MODES).optional(),
             leftoverDestination: z.enum(LEFTOVER_DESTINATIONS).optional(),
+            netPayFirst: amountSchema.optional(),
+            netPaySecond: amountSchema.optional(),
             notes: nullableText(500, 'La nota').optional(),
             otherDeductions: amountSchema.optional(),
+            payFrequency: z.enum(PAY_FREQUENCIES).optional(),
             previousLeftover: amountSchema.optional(),
             salary: amountSchema.optional(),
             transportAllowance: amountSchema.optional(),

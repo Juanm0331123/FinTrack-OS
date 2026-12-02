@@ -199,6 +199,7 @@ export function EntriesCard({
     onEdit,
     onSpend,
     paidTotal,
+    title = 'Gastos',
     todayIso,
     yearMonth,
 }: {
@@ -209,6 +210,7 @@ export function EntriesCard({
     onEdit: (id: string) => void
     onSpend: (id: string) => void
     paidTotal: number
+    title?: string
     todayIso: string
     yearMonth: string
 }) {
@@ -260,7 +262,7 @@ export function EntriesCard({
         <Panel aria-labelledby="entries-title" className="flex-[999_1_560px]">
             <PanelHeader
                 id="entries-title"
-                title="Gastos"
+                title={title}
                 aside={
                     <>
                         Pagado <span className="font-semibold text-ft-ink tabular">{formatMoney(paidTotal)}</span> de{' '}
@@ -293,7 +295,7 @@ export function EntriesCard({
                 <>
                     <div className="hidden overflow-x-auto border-t border-ft-line md:block">
                         <table className="w-full min-w-[700px] border-collapse text-sm">
-                            <caption className="sr-only">Gastos del mes</caption>
+                            <caption className="sr-only">{title === 'Gastos' ? 'Gastos del mes' : title}</caption>
                             <colgroup>
                                 <col />
                                 <col className="w-[132px]" />

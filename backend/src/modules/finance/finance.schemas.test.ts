@@ -7,6 +7,7 @@ import {
     createSpendSchema,
     updateEntrySchema,
     updateSettingsSchema,
+    updateSheetSchema,
     updateSpendSchema,
 } from './finance.schemas.ts'
 
@@ -140,6 +141,26 @@ describe('createSheetSchema', () => {
 
         assert.equal(result.success, true)
         assert.equal(result.data?.body.copyFrom, 'NONE')
+    })
+})
+
+describe('updateSheetSchema', () => {
+    function parseSheet(body: Record<string, unknown>) {
+        return updateSheetSchema.safeParse({ body, params: { yearMonth: '2026-12' } })
+    }
+
+    it('accepts the simple biweekly income and rounds both payments to cents', () => {
+        const result = parseSheet({ incomeMode: 'NET', netPayFirst: 1400000.004, netPaySecond: 1450000, payFrequency: 'BIWEEKLY' })
+
+        assert.equal(result.success, true)
+        assert.deepEqual(result.data?.body, { incomeMode: 'NET', netPayFirst: 1400000, netPaySecond: 1450000, payFrequency: 'BIWEEKLY' })
+    })
+
+    it('rejects unknown income modes, unknown pay frequencies and negative payments', () => {
+        assert.equal(parseSheet({ incomeMode: 'GROSS' }).success, false)
+        assert.equal(parseSheet({ payFrequency: 'WEEKLY' }).success, false)
+        assert.equal(parseSheet({ netPayFirst: -1 }).success, false)
+        assert.equal(parseSheet({ netPaySecond: null }).success, false)
     })
 })
 

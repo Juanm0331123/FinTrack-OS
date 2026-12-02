@@ -3,14 +3,18 @@
 import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Plus, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { Tabs as TabsPrimitive } from 'radix-ui'
 import { useCallback, useMemo, useState } from 'react'
 
 import { APP_ROUTES } from '@/shared/config/routes'
 import { computeSummaryRows } from '../domain/annual-summary'
+import { sumAmounts } from '../domain/money'
 import { computeMonthSheet } from '../domain/month-sheet'
-import { summarizePockets } from '../domain/pockets'
-import type { MonthSheet } from '../domain/types'
-import { isYearMonth, monthLabel, monthName, shiftYearMonth } from '../domain/year-month'
+import { computePayPeriods, FIRST_HALF_LAST_DAY } from '../domain/pay-periods'
+import { isPocket, summarizePockets } from '../domain/pockets'
+import type { MonthEntry, MonthSheet } from '../domain/types'
+import { daysInMonth, isYearMonth, monthLabel, monthName, shiftYearMonth } from '../domain/year-month'
+import { formatMoney } from '../lib/format'
 import { useSelectedMonth } from '../hooks/use-selected-month'
 import { useToday } from '../hooks/use-today'
 import { useAccounts, usePreviousSheet, useSettings, useSheet, useSheets } from '../hooks/use-workbook-data'
@@ -22,9 +26,24 @@ import { AccountBreakdown, CategoryBreakdown } from './breakdown-cards'
 import { EntriesCard } from './entries-card'
 import { EntryDrawer, type EntryEditorTarget } from './entry-drawer'
 import { IncomeCard, type PocketLeftover } from './income-card'
-import { KpiCard } from './kpi-card'
+import { KpiCard, PayPeriodKpiCard, type PayHalf } from './kpi-card'
 import { CreateMonthState, FirstRunSetup } from './month-empty-states'
 import { PocketsCard } from './pockets-card'
+
+// Totales de la tabla de una quincena: pagos (sin bolsillos) y lo ya pagado.
+function billTotals(entries: readonly MonthEntry[]) {
+    const bills = entries.filter((entry) => !isPocket(entry))
+
+    return { billsTotal: sumAmounts(bills), paidTotal: sumAmounts(bills.filter((entry) => entry.isPaid)) }
+}
+
+// Quincena que se abre por defecto: la 2.ª desde el día 16 del mes que se está viendo.
+function currentHalf(todayIso: string, yearMonth: string): PayHalf {
+    return todayIso.slice(0, 7) === yearMonth && Number(todayIso.slice(8, 10)) > FIRST_HALF_LAST_DAY ? 'second' : 'first'
+}
+
+const HALF_TRIGGER =
+    'flex min-h-11 cursor-pointer flex-col items-start justify-center rounded-[8px] px-4 py-1.5 text-left transition-colors duration-150 focus-ring [--focus-offset:1px] data-[state=active]:bg-white data-[state=active]:shadow-[0_1px_2px_rgba(16,24,40,0.1)]'
 
 type EditorState = {
     open: boolean
@@ -88,9 +107,34 @@ function MonthSheetView({ sheet, yearMonth }: { sheet: MonthSheet; yearMonth: st
         )
     }, [accounts, settings, sheets, yearMonth])
 
+    const isBiweekly = sheet.payFrequency === 'BIWEEKLY'
+    const [chosenHalf, setChosenHalf] = useState<PayHalf | null>(null)
+    const half = chosenHalf ?? currentHalf(today, yearMonth)
+    const periods = useMemo(
+        () => (summary && isBiweekly ? computePayPeriods(sheet, summary) : null),
+        [isBiweekly, sheet, summary],
+    )
+    const halfEntries = useMemo(() => {
+        if (!periods) {
+            return sheet.entries
+        }
+
+        // Los bolsillos tienen su tarjeta propia; en la tabla de la quincena solo van sus pagos.
+        const ids = new Set(periods[half].items.filter((item) => !item.isHalf).map((item) => item.id))
+
+        return sheet.entries.filter((entry) => ids.has(entry.id))
+    }, [half, periods, sheet.entries])
+    // En la 2.ª quincena un gasto nuevo sugiere el día 16 para quedarse en ella.
+    const newDueDay = periods && half === 'second' ? FIRST_HALF_LAST_DAY + 1 : undefined
+
     const openNew = useCallback(
-        () => setEditor((current) => ({ open: true, session: current.session + 1, target: { mode: 'new' } })),
-        [],
+        () =>
+            setEditor((current) => ({
+                open: true,
+                session: current.session + 1,
+                target: { dueDay: newDueDay, mode: 'new' },
+            })),
+        [newDueDay],
     )
     const openEdit = useCallback(
         (entryId: string) =>
@@ -196,16 +240,68 @@ function MonthSheetView({ sheet, yearMonth }: { sheet: MonthSheet; yearMonth: st
                 </p>
             ) : null}
 
-            <KpiCard summary={summary} accumulatedSavings={accumulatedSavings} />
+            {periods ? (
+                <TabsPrimitive.Root value={half} onValueChange={(value) => setChosenHalf(value as PayHalf)}>
+                    <TabsPrimitive.List
+                        aria-label="Quincenas del mes"
+                        className="grid w-full grid-cols-2 gap-0.5 rounded-[10px] bg-ft-muted p-[3px] sm:w-fit"
+                    >
+                        <TabsPrimitive.Trigger value="first" className={HALF_TRIGGER}>
+                            <span className="text-sm font-semibold text-ft-ink">1.ª quincena</span>
+                            <span className="text-[12.5px] text-ft-ink-3 tabular">
+                                Del 1 al {FIRST_HALF_LAST_DAY} · queda {formatMoney(periods.first.remaining)}
+                            </span>
+                        </TabsPrimitive.Trigger>
+                        <TabsPrimitive.Trigger value="second" className={HALF_TRIGGER}>
+                            <span className="text-sm font-semibold text-ft-ink">2.ª quincena</span>
+                            <span className="text-[12.5px] text-ft-ink-3 tabular">
+                                Del {FIRST_HALF_LAST_DAY + 1} al {daysInMonth(yearMonth)} · queda{' '}
+                                {formatMoney(periods.second.remaining)}
+                            </span>
+                        </TabsPrimitive.Trigger>
+                    </TabsPrimitive.List>
+                </TabsPrimitive.Root>
+            ) : null}
+
+            {periods ? (
+                <PayPeriodKpiCard
+                    accumulatedSavings={accumulatedSavings}
+                    half={half}
+                    period={periods[half]}
+                    summary={summary}
+                />
+            ) : (
+                <KpiCard
+                    summary={summary}
+                    accumulatedSavings={accumulatedSavings}
+                    isNetMode={sheet.incomeMode === 'NET'}
+                />
+            )}
+
+            {periods && half === 'first' && periods.undatedCount > 0 ? (
+                <p className="flex items-start gap-2 rounded-lg border border-ft-warn-border bg-ft-warn-soft px-4 py-3 text-sm text-ft-warn">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    {periods.undatedCount === 1
+                        ? '1 gasto no tiene día de pago y se cuenta en esta quincena. Ponle día para repartirlo mejor.'
+                        : `${periods.undatedCount} gastos no tienen día de pago y se cuentan en esta quincena. Ponles día para repartirlos mejor.`}
+                </p>
+            ) : null}
 
             <PocketsCard entries={sheet.entries} todayIso={today} yearMonth={yearMonth} onSpend={openSpend} />
 
             <div className="flex flex-wrap items-start gap-[18px]">
                 <EntriesCard
+                    key={periods ? half : 'month'}
                     accounts={accounts}
-                    billsTotal={summary.billsTotal}
-                    entries={sheet.entries}
-                    paidTotal={summary.paidTotal}
+                    {...(periods ? billTotals(halfEntries) : { billsTotal: summary.billsTotal, paidTotal: summary.paidTotal })}
+                    entries={halfEntries}
+                    title={
+                        periods
+                            ? half === 'first'
+                                ? `Gastos del 1 al ${FIRST_HALF_LAST_DAY}`
+                                : `Gastos del ${FIRST_HALF_LAST_DAY + 1} al ${daysInMonth(yearMonth)}`
+                            : 'Gastos'
+                    }
                     todayIso={today}
                     yearMonth={yearMonth}
                     onAdd={openNew}

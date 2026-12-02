@@ -57,6 +57,16 @@ enum LeftoverDestination {
   SAVINGS
 }
 
+enum IncomeMode {
+  DETAILED
+  NET
+}
+
+enum PayFrequency {
+  MONTHLY
+  BIWEEKLY
+}
+
 enum DebtStatus {
   ACTIVE
   PAID
@@ -222,6 +232,10 @@ model MonthSheet {
   disabilityIncome    Decimal?            @map("disability_income") @db.Decimal(14, 2)
   previousLeftover    Decimal             @default(0) @map("previous_leftover") @db.Decimal(14, 2)
   leftoverDestination LeftoverDestination @default(AVAILABLE) @map("leftover_destination")
+  incomeMode          IncomeMode          @default(NET) @map("income_mode")
+  payFrequency        PayFrequency        @default(MONTHLY) @map("pay_frequency")
+  netPayFirst         Decimal             @default(0) @map("net_pay_first") @db.Decimal(14, 2)
+  netPaySecond        Decimal             @default(0) @map("net_pay_second") @db.Decimal(14, 2)
   notes               String?             @db.VarChar(500)
   createdAt           DateTime            @default(now()) @map("created_at")
   updatedAt           DateTime            @updatedAt @map("updated_at")

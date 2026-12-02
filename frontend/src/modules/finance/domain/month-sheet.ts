@@ -52,6 +52,28 @@ export function computeIncome(
     sheet: MonthSheetFields,
     settings: FinanceSettings,
 ): IncomeBreakdown {
+    const leftoverToAvailable =
+        sheet.leftoverDestination === 'AVAILABLE' ? sheet.previousLeftover : 0
+    const leftoverToSavings = sheet.leftoverDestination === 'SAVINGS' ? sheet.previousLeftover : 0
+
+    // Modo simple: solo lo que llega a la cuenta; sin salario base, prestaciones ni incapacidad.
+    if (sheet.incomeMode === 'NET') {
+        const baseNet = roundMoney(
+            sheet.netPayFirst + (sheet.payFrequency === 'BIWEEKLY' ? sheet.netPaySecond : 0),
+        )
+
+        return {
+            baseNet,
+            benefits: 0,
+            benefitsIsManual: false,
+            grossNet: baseNet,
+            leftoverToAvailable,
+            leftoverToSavings,
+            netIncome: roundMoney(baseNet + leftoverToAvailable),
+            usesDisabilityIncome: false,
+        }
+    }
+
     const benefitsIsManual = sheet.benefitsOverride !== null
     const benefits = roundMoney(sheet.benefitsOverride ?? sheet.salary * settings.benefitsRate)
     const grossNet = roundMoney(
@@ -59,9 +81,6 @@ export function computeIncome(
     )
     const usesDisabilityIncome = (sheet.disabilityIncome ?? 0) > 0
     const baseNet = usesDisabilityIncome ? roundMoney(sheet.disabilityIncome ?? 0) : grossNet
-    const leftoverToAvailable =
-        sheet.leftoverDestination === 'AVAILABLE' ? sheet.previousLeftover : 0
-    const leftoverToSavings = sheet.leftoverDestination === 'SAVINGS' ? sheet.previousLeftover : 0
 
     return {
         baseNet,
