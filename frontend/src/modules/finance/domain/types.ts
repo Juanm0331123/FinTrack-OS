@@ -11,6 +11,11 @@ export type EntryCategory = (typeof ENTRY_CATEGORIES)[number]
 
 export type LeftoverDestination = 'AVAILABLE' | 'SAVINGS'
 
+// DETAILED: salario base, prestaciones y descuentos (el libro de Excel). NET: solo lo que llega.
+export type IncomeMode = 'DETAILED' | 'NET'
+
+export type PayFrequency = 'MONTHLY' | 'BIWEEKLY'
+
 export type DebtStatus = 'ACTIVE' | 'PAID'
 
 export const DEBT_STRATEGIES = ['AVALANCHE', 'HIGHEST_PAYMENT', 'LOWEST_PAYMENT', 'RECOMMENDED'] as const
@@ -56,10 +61,16 @@ export type MonthSheetFields = {
     benefitsOverride: number | null
     disabilityIncome: number | null
     id: string
+    incomeMode: IncomeMode
     leftoverDestination: LeftoverDestination
+    // En NET: lo que llega al mes (mensual) o el pago del 15 (quincenal); netPaySecond, el de fin de mes.
+    netPayFirst: number
+    netPaySecond: number
     notes: string | null
     otherDeductions: number
+    payFrequency: PayFrequency
     previousLeftover: number
+    // Los campos detallados se guardan siempre mensuales, también cuando se pagan por quincena.
     salary: number
     transportAllowance: number
     yearMonth: string

@@ -77,7 +77,7 @@ async function seededUser(label, { months = ['2026-10'], salary = 3_000_000, ent
 
     for (const yearMonth of months) {
         steps.push({ body: { yearMonth }, method: 'POST', path: '/sheets' })
-        steps.push({ body: { salary }, method: 'PATCH', path: `/sheets/${yearMonth}` })
+        steps.push({ body: { incomeMode: 'DETAILED', salary }, method: 'PATCH', path: `/sheets/${yearMonth}` })
     }
 
     const [account] = await qa.finance(user, steps)

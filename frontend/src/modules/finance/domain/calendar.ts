@@ -1,5 +1,6 @@
 import { getColombianHolidays } from './holidays'
 import { roundMoney } from './money'
+import { halfOfDueDay } from './pay-periods'
 import { isPocket, spendsByDay, type DaySpend } from './pockets'
 import type { MonthEntry } from './types'
 import { daysInMonth, isoDateFor, parseYearMonth, shiftYearMonth } from './year-month'
@@ -134,9 +135,9 @@ export function splitMonthHalves(allEntries: readonly MonthEntry[]): MonthHalves
     const entries = allEntries.filter((entry) => !isPocket(entry))
 
     return {
-        firstHalf: totalsOf(entries.filter((entry) => entry.dueDay !== null && entry.dueDay <= 15)),
+        firstHalf: totalsOf(entries.filter((entry) => entry.dueDay !== null && halfOfDueDay(entry.dueDay) === 'first')),
         floating: totalsOf(entries.filter((entry) => entry.dueDay === null)),
-        secondHalf: totalsOf(entries.filter((entry) => entry.dueDay !== null && entry.dueDay >= 16)),
+        secondHalf: totalsOf(entries.filter((entry) => entry.dueDay !== null && halfOfDueDay(entry.dueDay) === 'second')),
     }
 }
 

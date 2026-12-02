@@ -37,6 +37,35 @@ describe('computeIncome', () => {
     })
 })
 
+describe('computeIncome in the simple net mode', () => {
+    const net = { benefitsOverride: 300_000, disabilityIncome: 2_000_000, incomeMode: 'NET' as const, salary: 5_000_000 }
+
+    it('takes what reaches the account each month and ignores salary, prestaciones and disability', () => {
+        const income = computeIncome(sampleSheet({ ...net, netPayFirst: 2_800_000, netPaySecond: 999_999 }), settings)
+
+        expect(income.baseNet).toBe(2_800_000)
+        expect(income.benefits).toBe(0)
+        expect(income.usesDisabilityIncome).toBe(false)
+        expect(income.netIncome).toBe(2_900_000)
+    })
+
+    it('adds both payments when the person is paid every fortnight', () => {
+        const income = computeIncome(
+            sampleSheet({ ...net, netPayFirst: 1_400_000, netPaySecond: 1_450_000.5, payFrequency: 'BIWEEKLY' }),
+            settings,
+        )
+
+        expect(income.baseNet).toBe(2_850_000.5)
+        expect(income.netIncome).toBe(2_950_000.5)
+    })
+
+    it('keeps the detailed salary computation when the person is paid every fortnight', () => {
+        const income = computeIncome(sampleSheet({ payFrequency: 'BIWEEKLY' }), settings)
+
+        expect(income.netIncome).toBe(2_580_000)
+    })
+})
+
 describe('computeMonthSheet', () => {
     const summary = computeMonthSheet(sampleSheet(), settings, accounts)
 

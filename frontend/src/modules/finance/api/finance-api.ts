@@ -7,11 +7,13 @@ import type {
     Debt,
     EntryCategory,
     FinanceSettings,
+    IncomeMode,
     LeftoverDestination,
     MoneyAccount,
     MonthEntry,
     MonthSheet,
     MonthSheetFields,
+    PayFrequency,
     PocketSpend,
     Workbook,
 } from '../domain/types'
@@ -81,9 +83,13 @@ export type EntryInput = {
 export type SheetFieldsInput = Partial<{
     benefitsOverride: number | null
     disabilityIncome: number | null
+    incomeMode: IncomeMode
     leftoverDestination: LeftoverDestination
+    netPayFirst: number
+    netPaySecond: number
     notes: string | null
     otherDeductions: number
+    payFrequency: PayFrequency
     previousLeftover: number
     salary: number
     transportAllowance: number
