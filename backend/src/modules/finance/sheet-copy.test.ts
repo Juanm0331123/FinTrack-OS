@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildCopiedEntries, buildCopiedIncome, type CopyableEntry } from './sheet-copy.ts'
+import { buildCopiedEntries, buildCopiedIncome, buildInheritedIncome, type CopyableEntry } from './sheet-copy.ts'
 
 const TARGET = { sheetId: 'sheet-b', startSortOrder: 10, userId: 'user-1' }
 
@@ -75,16 +75,55 @@ describe('buildCopiedIncome', () => {
         assert.deepEqual(
             buildCopiedIncome({
                 benefitsOverride: null,
+                incomeMode: 'DETAILED',
+                netPayFirst: 0,
+                netPaySecond: 0,
                 otherDeductions: '20000.00',
+                payFrequency: 'MONTHLY',
                 salary: { toNumber: () => 2500000 },
                 transportAllowance: 200000,
             }),
             {
                 benefitsOverride: null,
+                incomeMode: 'DETAILED',
+                netPayFirst: 0,
+                netPaySecond: 0,
                 otherDeductions: 20000,
+                payFrequency: 'MONTHLY',
                 salary: 2500000,
                 transportAllowance: 200000,
             },
         )
+    })
+
+    it('copies how the person is paid and both net payments', () => {
+        const copied = buildCopiedIncome({
+            benefitsOverride: null,
+            incomeMode: 'NET',
+            netPayFirst: '1400000.00',
+            netPaySecond: { toNumber: () => 1450000 },
+            otherDeductions: 0,
+            payFrequency: 'BIWEEKLY',
+            salary: 0,
+            transportAllowance: 0,
+        })
+
+        assert.deepEqual(
+            [copied.incomeMode, copied.payFrequency, copied.netPayFirst, copied.netPaySecond],
+            ['NET', 'BIWEEKLY', 1400000, 1450000],
+        )
+    })
+})
+
+describe('buildInheritedIncome', () => {
+    it('keeps how the previous month was paid, without copying any amount', () => {
+        assert.deepEqual(buildInheritedIncome({ incomeMode: 'DETAILED', payFrequency: 'BIWEEKLY' }), {
+            incomeMode: 'DETAILED',
+            payFrequency: 'BIWEEKLY',
+        })
+    })
+
+    it('leaves the simple monthly defaults when there is no previous month', () => {
+        assert.deepEqual(buildInheritedIncome(null), {})
     })
 })

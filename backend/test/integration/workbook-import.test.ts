@@ -109,6 +109,34 @@ describe('import --replace keeps retained months linked (DATA-10)', () => {
     })
 })
 
+describe('import of the income mode', () => {
+    it('keeps months from a file without income mode on the detailed salary they were written with', async () => {
+        const user = await newUser()
+
+        await applyWorkbookImport(user.id, parseWorkbook([sheet('2026-09', [])]), { replace: false })
+
+        const saved = await prisma.monthSheet.findFirstOrThrow({ where: { userId: user.id, yearMonth: '2026-09' } })
+
+        assert.deepEqual([saved.incomeMode, saved.payFrequency, Number(saved.salary)], ['DETAILED', 'MONTHLY', 3000000])
+    })
+
+    it('imports the simple biweekly income when the file declares it', async () => {
+        const user = await newUser()
+        const file = parseWorkbook([
+            { ...sheet('2026-12', []), incomeMode: 'NET', netPayFirst: 1400000, netPaySecond: 1450000, payFrequency: 'BIWEEKLY', salary: 0 },
+        ])
+
+        await applyWorkbookImport(user.id, file, { replace: false })
+
+        const saved = await prisma.monthSheet.findFirstOrThrow({ where: { userId: user.id, yearMonth: '2026-12' } })
+
+        assert.deepEqual(
+            [saved.incomeMode, saved.payFrequency, Number(saved.netPayFirst), Number(saved.netPaySecond)],
+            ['NET', 'BIWEEKLY', 1400000, 1450000],
+        )
+    })
+})
+
 function parseWorkbook(sheets: unknown[], debts?: unknown[]) {
     return parseWorkbookFile(workbook(sheets, debts as ReturnType<typeof debt>[] | undefined))
 }

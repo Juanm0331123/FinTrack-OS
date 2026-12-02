@@ -25,7 +25,7 @@ import type {
 } from './finance.schemas.ts'
 import type { DecimalLike, WorkbookDto } from './finance.types.ts'
 import { toNullableNumber, toNumber } from './finance.mappers.ts'
-import { buildCopiedEntries, buildCopiedIncome } from './sheet-copy.ts'
+import { buildCopiedEntries, buildCopiedIncome, buildInheritedIncome } from './sheet-copy.ts'
 
 // Cuotas funcionales por usuario: acotan el tamaño del libro y el costo de cada lectura.
 export const FINANCE_LIMITS = {
@@ -198,13 +198,13 @@ export class FinanceService {
     async createSheet(userId: string, input: CreateSheetInput): Promise<Created<ReturnType<typeof toSheetDto>>> {
         const copyFrom = input.copyFrom ?? 'NONE'
         const result = await this.repository.createSheet({
-            buildContent: (previous, sheetId) =>
+            buildContent: (previous, sheetId, profile) =>
                 previous
                     ? {
                           entries: buildCopiedEntries(previous.entries, { sheetId, startSortOrder: 0, userId }),
                           income: buildCopiedIncome(previous),
                       }
-                    : { entries: [], income: {} },
+                    : { entries: [], income: buildInheritedIncome(profile) },
             copyPrevious: copyFrom === 'PREVIOUS',
             entriesLimit: FINANCE_LIMITS.entriesPerSheet,
             fingerprint: `copyFrom=${copyFrom}`,

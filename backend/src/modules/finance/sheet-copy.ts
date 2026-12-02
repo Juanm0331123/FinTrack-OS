@@ -1,5 +1,5 @@
 import { toNullableNumber, toNumber } from './finance.mappers.ts'
-import type { DecimalLike, EntryCategory } from './finance.types.ts'
+import type { DecimalLike, EntryCategory, IncomeMode, PayFrequency } from './finance.types.ts'
 
 export type CopyableEntry = {
     accountId: string | null
@@ -12,8 +12,15 @@ export type CopyableEntry = {
     sortOrder: number
 }
 
-export type CopyableIncome = {
+export type IncomeProfile = {
+    incomeMode: IncomeMode
+    payFrequency: PayFrequency
+}
+
+export type CopyableIncome = IncomeProfile & {
     benefitsOverride: DecimalLike | null
+    netPayFirst: DecimalLike
+    netPaySecond: DecimalLike
     otherDeductions: DecimalLike
     salary: DecimalLike
     transportAllowance: DecimalLike
@@ -54,8 +61,10 @@ export function buildCopiedEntries(
         }))
 }
 
-export type CopiedIncome = {
+export type CopiedIncome = IncomeProfile & {
     benefitsOverride: number | null
+    netPayFirst: number
+    netPaySecond: number
     otherDeductions: number
     salary: number
     transportAllowance: number
@@ -64,8 +73,18 @@ export type CopiedIncome = {
 export function buildCopiedIncome(source: CopyableIncome): CopiedIncome {
     return {
         benefitsOverride: toNullableNumber(source.benefitsOverride),
+        incomeMode: source.incomeMode,
+        netPayFirst: toNumber(source.netPayFirst),
+        netPaySecond: toNumber(source.netPaySecond),
         otherDeductions: toNumber(source.otherDeductions),
+        payFrequency: source.payFrequency,
         salary: toNumber(source.salary),
         transportAllowance: toNumber(source.transportAllowance),
     }
+}
+
+// Un mes vacío conserva cómo se le paga a la persona (modo y frecuencia del mes anterior más
+// reciente), sin montos. Sin mes anterior quedan los valores por defecto de la base: NET y MONTHLY.
+export function buildInheritedIncome(previous: IncomeProfile | null): IncomeProfile | Record<string, never> {
+    return previous ? { incomeMode: previous.incomeMode, payFrequency: previous.payFrequency } : {}
 }

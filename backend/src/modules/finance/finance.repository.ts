@@ -2,7 +2,7 @@ import { FinanceOperationKind, Prisma } from '@prisma/client'
 import { isForeignKeyViolation, isUniqueViolation } from '../../config/database-errors.ts'
 import { prisma, withTransaction, type TransactionClient } from '../../config/prisma.ts'
 import type { DebtStrategy, DecimalLike } from './finance.types.ts'
-import type { CopiedEntry, CopiedIncome, CopyableIncome } from './sheet-copy.ts'
+import type { CopiedEntry, CopiedIncome, CopyableIncome, IncomeProfile } from './sheet-copy.ts'
 
 // Solo los campos que expone la API (sin userId ni marcas de tiempo).
 const spendSelect = {
@@ -30,9 +30,13 @@ const sheetFieldsSelect = {
     benefitsOverride: true,
     disabilityIncome: true,
     id: true,
+    incomeMode: true,
     leftoverDestination: true,
+    netPayFirst: true,
+    netPaySecond: true,
     notes: true,
     otherDeductions: true,
+    payFrequency: true,
     previousLeftover: true,
     salary: true,
     transportAllowance: true,
@@ -279,10 +283,24 @@ export class FinanceRepository {
                         sortOrder: true,
                     },
                 },
+                incomeMode: true,
+                netPayFirst: true,
+                netPaySecond: true,
                 otherDeductions: true,
+                payFrequency: true,
                 salary: true,
                 transportAllowance: true,
             },
+            where: { userId, yearMonth: { lt: yearMonth } },
+        })
+    }
+
+    // Solo cómo se le paga a la persona en su mes anterior más reciente, sin filas: basta para que un
+    // mes vacío herede el modo de ingreso y la frecuencia de pago.
+    findPreviousIncomeProfile(transaction: TransactionClient, userId: string, yearMonth: string) {
+        return transaction.monthSheet.findFirst({
+            orderBy: { yearMonth: 'desc' },
+            select: { incomeMode: true, payFrequency: true },
             where: { userId, yearMonth: { lt: yearMonth } },
         })
     }
@@ -294,7 +312,8 @@ export class FinanceRepository {
         buildContent: (
             previous: Awaited<ReturnType<FinanceRepository['findPreviousSheet']>>,
             sheetId: string,
-        ) => { entries: CopiedEntry[]; income: CopiedIncome | Record<string, never> }
+            profile: IncomeProfile | null,
+        ) => { entries: CopiedEntry[]; income: CopiedIncome | IncomeProfile | Record<string, never> }
         copyPrevious: boolean
         entriesLimit: number
         fingerprint: string
@@ -339,7 +358,8 @@ export class FinanceRepository {
                 }
 
                 const previous = input.copyPrevious ? await this.findPreviousSheet(transaction, input.userId, input.yearMonth) : null
-                const content = input.buildContent(previous, input.sheetId)
+                const profile = previous ?? (await this.findPreviousIncomeProfile(transaction, input.userId, input.yearMonth))
+                const content = input.buildContent(previous, input.sheetId, profile)
 
                 if (content.entries.length > input.entriesLimit) {
                     return { status: 'entries-limit' }
@@ -373,8 +393,8 @@ export class FinanceRepository {
 
     // Copia del mes anterior serializada por usuario y por hoja (FOR UPDATE): dos copias
     // simultáneas no calculan el mismo orden ni superan la cuota de filas, y el ingreso solo se
-    // copia si el salario sigue en cero al escribir, así que un salario confirmado en paralelo no se
-    // sobrescribe. La operación se registra solo si la copia se hace: una copia fallida (sin mes
+    // copia si el salario y los dos pagos netos siguen en cero al escribir, así que un ingreso
+    // confirmado en paralelo no se sobrescribe. La operación se registra solo si la copia se hace: una copia fallida (sin mes
     // anterior o sobre la cuota) no consume su clave y su reintento vuelve a intentarlo.
     copyPreviousSheet(input: {
         buildEntries: (
@@ -437,7 +457,7 @@ export class FinanceRepository {
 
             await transaction.monthSheet.updateMany({
                 data: input.buildIncome(previous),
-                where: { id: sheetId, salary: 0, userId: input.userId },
+                where: { id: sheetId, netPayFirst: 0, netPaySecond: 0, salary: 0, userId: input.userId },
             })
 
             return {

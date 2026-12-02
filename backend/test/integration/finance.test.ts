@@ -77,9 +77,13 @@ const consumerWorkbook = z
                     disabilityIncome: z.number().nullable(),
                     entries: z.array(consumerEntry),
                     id: z.string(),
+                    incomeMode: z.enum(['DETAILED', 'NET']),
                     leftoverDestination: z.enum(['AVAILABLE', 'SAVINGS']),
+                    netPayFirst: z.number(),
+                    netPaySecond: z.number(),
                     notes: z.string().nullable(),
                     otherDeductions: z.number(),
+                    payFrequency: z.enum(['MONTHLY', 'BIWEEKLY']),
                     previousLeftover: z.number(),
                     salary: z.number(),
                     transportAllowance: z.number(),
@@ -397,6 +401,73 @@ describe('copying the previous month (DATA-09)', () => {
         assert.equal(retry.status, 200)
         assert.equal(retry.body.data.id, first.body.data.id)
         assert.equal(fresh.status, 409)
+    })
+})
+
+describe('how each month is paid (income mode and pay frequency)', () => {
+    it('starts the first month in the simple monthly mode', async () => {
+        const session = await owner()
+        const created = await as(session).post('/sheets', { yearMonth: '2026-12' })
+
+        assert.equal(created.status, 201)
+        assert.deepEqual(
+            [created.body.data.incomeMode, created.body.data.payFrequency, created.body.data.netPayFirst, created.body.data.netPaySecond],
+            ['NET', 'MONTHLY', 0, 0],
+        )
+    })
+
+    it('lets a new empty month keep how the previous month was paid, without its amounts', async () => {
+        const session = await owner()
+
+        await as(session).post('/sheets', { yearMonth: '2026-11' })
+        await as(session).patch('/sheets/2026-11', { incomeMode: 'DETAILED', payFrequency: 'BIWEEKLY', salary: 2700000 })
+
+        const next = await as(session).post('/sheets', { yearMonth: '2026-12' })
+
+        assert.deepEqual(
+            [next.body.data.incomeMode, next.body.data.payFrequency, next.body.data.salary],
+            ['DETAILED', 'BIWEEKLY', 0],
+        )
+    })
+
+    it('copies the simple biweekly payments when the month is created from the previous one', async () => {
+        const session = await owner()
+
+        await as(session).post('/sheets', { yearMonth: '2026-11' })
+        await as(session).patch('/sheets/2026-11', { netPayFirst: 1400000, netPaySecond: 1450000, payFrequency: 'BIWEEKLY' })
+
+        const copied = await as(session).post('/sheets', { copyFrom: 'PREVIOUS', yearMonth: '2026-12' })
+
+        assert.deepEqual(
+            [copied.body.data.incomeMode, copied.body.data.payFrequency, copied.body.data.netPayFirst, copied.body.data.netPaySecond],
+            ['NET', 'BIWEEKLY', 1400000, 1450000],
+        )
+    })
+
+    it('does not overwrite net payments already written when copying the previous month into it', async () => {
+        const session = await owner()
+
+        await as(session).post('/sheets', { yearMonth: '2026-11' })
+        await as(session).patch('/sheets/2026-11', { netPayFirst: 2800000 })
+        await as(session).post('/sheets', { yearMonth: '2026-12' })
+        await as(session).patch('/sheets/2026-12', { netPayFirst: 3100000 })
+
+        const copy = await as(session).post('/sheets/2026-12/copy-previous', {})
+
+        assert.equal(copy.status, 200)
+        assert.equal(copy.body.data.netPayFirst, 3100000)
+    })
+
+    it('never inherits the mode from another user', async () => {
+        const alice = await owner()
+        const bob = await owner()
+
+        await as(alice).post('/sheets', { yearMonth: '2026-11' })
+        await as(alice).patch('/sheets/2026-11', { incomeMode: 'DETAILED', payFrequency: 'BIWEEKLY' })
+
+        const bobs = await as(bob).post('/sheets', { yearMonth: '2026-12' })
+
+        assert.deepEqual([bobs.body.data.incomeMode, bobs.body.data.payFrequency], ['NET', 'MONTHLY'])
     })
 })
 

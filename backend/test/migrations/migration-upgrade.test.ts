@@ -156,6 +156,27 @@ describe('migrations', () => {
             { device_name: null, id: '00000000-0000-4000-8000-000000000102', revoked: true },
         ])
         assert.equal((await query(url, 'SELECT 1 FROM pocket_spends')).length, 1)
+
+        const sheets = await query<{ income_mode: string; net_pay_first: string; pay_frequency: string }>(
+            url,
+            'SELECT income_mode, pay_frequency, net_pay_first FROM month_sheets ORDER BY id',
+        )
+
+        assert.deepEqual(
+            sheets,
+            [{ income_mode: 'DETAILED', net_pay_first: '0.00', pay_frequency: 'MONTHLY' }],
+            'existing months keep the detailed salary they were computed with',
+        )
+
+        await query(
+            url,
+            `INSERT INTO month_sheets (id, user_id, year_month, updated_at)
+             VALUES ('00000000-0000-4000-8000-000000000402', '00000000-0000-4000-8000-000000000001', '2026-10', NOW())`,
+        )
+
+        const created = await query<{ income_mode: string }>(url, `SELECT income_mode FROM month_sheets WHERE year_month = '2026-10'`)
+
+        assert.deepEqual(created, [{ income_mode: 'NET' }], 'new months start in the simple net mode')
         assert.equal(prismaCli(['migrate', 'diff', '--from-config-datasource', '--to-schema', 'prisma/schema.prisma', '--exit-code'], url).status, 0)
     })
 
@@ -228,6 +249,12 @@ describe('migrations', () => {
     it('ship every migration folder in this suite’s baseline plus the remediations', () => {
         const folders = readdirSync(join(backendRoot, 'prisma/migrations')).filter((name) => !name.endsWith('.toml'))
 
-        assert.deepEqual(folders, [...BASELINE_MIGRATIONS, '20261009000000_qa_remediation', '20261010000000_credential_binding', '20261010010000_operation_fingerprint'])
+        assert.deepEqual(folders, [
+            ...BASELINE_MIGRATIONS,
+            '20261009000000_qa_remediation',
+            '20261010000000_credential_binding',
+            '20261010010000_operation_fingerprint',
+            '20261201000000_income_modes',
+        ])
     })
 })

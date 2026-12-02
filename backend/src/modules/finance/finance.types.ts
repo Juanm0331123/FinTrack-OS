@@ -9,6 +9,10 @@ export const ENTRY_CATEGORIES = [
 
 export const LEFTOVER_DESTINATIONS = ['AVAILABLE', 'SAVINGS'] as const
 
+export const INCOME_MODES = ['DETAILED', 'NET'] as const
+
+export const PAY_FREQUENCIES = ['MONTHLY', 'BIWEEKLY'] as const
+
 export const DEBT_STATUSES = ['ACTIVE', 'PAID'] as const
 
 export const DEBT_STRATEGIES = ['AVALANCHE', 'HIGHEST_PAYMENT', 'LOWEST_PAYMENT', 'RECOMMENDED'] as const
@@ -16,6 +20,10 @@ export const DEBT_STRATEGIES = ['AVALANCHE', 'HIGHEST_PAYMENT', 'LOWEST_PAYMENT'
 export type EntryCategory = (typeof ENTRY_CATEGORIES)[number]
 
 export type LeftoverDestination = (typeof LEFTOVER_DESTINATIONS)[number]
+
+export type IncomeMode = (typeof INCOME_MODES)[number]
+
+export type PayFrequency = (typeof PAY_FREQUENCIES)[number]
 
 export type DebtStatus = (typeof DEBT_STATUSES)[number]
 
@@ -62,9 +70,13 @@ export type MonthSheetFieldsDto = {
     benefitsOverride: number | null
     disabilityIncome: number | null
     id: string
+    incomeMode: IncomeMode
     leftoverDestination: LeftoverDestination
+    netPayFirst: number
+    netPaySecond: number
     notes: string | null
     otherDeductions: number
+    payFrequency: PayFrequency
     previousLeftover: number
     salary: number
     transportAllowance: number
@@ -142,9 +154,13 @@ export type SheetRecord = {
     benefitsOverride: DecimalLike | null
     disabilityIncome: DecimalLike | null
     id: string
+    incomeMode: IncomeMode
     leftoverDestination: LeftoverDestination
+    netPayFirst: DecimalLike
+    netPaySecond: DecimalLike
     notes: string | null
     otherDeductions: DecimalLike
+    payFrequency: PayFrequency
     previousLeftover: DecimalLike
     salary: DecimalLike
     transportAllowance: DecimalLike
