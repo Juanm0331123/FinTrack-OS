@@ -13,7 +13,8 @@ import { ConfirmDialog, Drawer } from '../ui/drawer'
 import { Field, inputClassName, MoneyInput, SELECT_CHEVRON_STYLE, selectClassName, Switch } from '../ui/fields'
 import { PocketSpends, spendAmountInputId } from './pocket-spends'
 
-export type EntryEditorTarget = { entryId: string; focus?: 'spend'; mode: 'edit' } | { mode: 'new' }
+// dueDay: día sugerido al crear desde una quincena (la 2.ª sugiere el 16 para que el gasto se quede en ella).
+export type EntryEditorTarget = { entryId: string; focus?: 'spend'; mode: 'edit' } | { dueDay?: number; mode: 'new' }
 
 type EntryDraft = Pick<MonthEntry, 'accountId' | 'amount' | 'category' | 'concept' | 'debtId' | 'dueDay' | 'isPaid' | 'note'>
 
@@ -273,11 +274,13 @@ function EditEntryContent({
 function NewEntryContent({
     accounts,
     debts,
+    dueDay,
     onClose,
     yearMonth,
 }: {
     accounts: readonly MoneyAccount[]
     debts: readonly Debt[]
+    dueDay?: number
     onClose: () => void
     yearMonth: string
 }) {
@@ -285,6 +288,7 @@ function NewEntryContent({
     const [draft, setDraft] = useState<EntryDraft>(() => ({
         ...EMPTY_DRAFT,
         accountId: accounts.find((account) => !account.archived)?.id ?? null,
+        dueDay: dueDay ?? null,
     }))
     const canSave = draft.concept.trim().length > 0
 
@@ -376,7 +380,14 @@ export function EntryDrawer({
                         <p className="text-sm text-ft-ink-3">Esta fila ya no existe.</p>
                     )
                 ) : (
-                    <NewEntryContent key={session} accounts={accounts} debts={debts} yearMonth={yearMonth} onClose={close} />
+                    <NewEntryContent
+                        key={session}
+                        accounts={accounts}
+                        debts={debts}
+                        dueDay={target?.mode === 'new' ? target.dueDay : undefined}
+                        yearMonth={yearMonth}
+                        onClose={close}
+                    />
                 )
             ) : null}
         </Drawer>

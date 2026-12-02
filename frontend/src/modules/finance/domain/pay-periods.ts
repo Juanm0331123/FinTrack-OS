@@ -37,7 +37,7 @@ export function halfOfDueDay(dueDay: number): 'first' | 'second' {
 }
 
 // Parte un monto en dos mitades en centavos; el centavo impar va a la segunda.
-function splitInHalves(amount: number): [number, number] {
+export function splitInHalves(amount: number): [number, number] {
     const cents = Math.round(amount * 100)
     const firstCents = Math.floor(cents / 2)
 
