@@ -74,6 +74,10 @@ El libro usa una fórmula de principal fijo más intereses en S7 K13 y `PMT(G16,
 
 Para el mínimo personal, S7 M13 usa `MAX(0,K13-L13)` y M14 usa específicamente `K14/2`. La app usa la regla general de restar aporte, con `myMinimumOverride` para representar otras condiciones pactadas. Un test demuestra que un mínimo total sintético de 200 y aporte 50 da 150 por la regla general; el override de 100 reproduce la fila que divide por dos. No debe presumirse que cuota compartida al 50 % siempre equivale a restar el aporte mensual.
 
+## Modo neto y reparto quincenal: extensiones de la app
+
+El libro solo conoce el ingreso detallado y un pago mensual. El Owner aprobó el 2026-12-01 dos extensiones sin equivalente en el original, registradas en `PRODUCT.md`: el modo neto (`incomeMode: NET`, solo lo que llega a la cuenta, sin prestaciones ni incapacidad) y el reparto por quincenas (`payFrequency: BIWEEKLY`). La paridad con el Excel se afirma solo para el modo detallado: sus fórmulas no cambian y los fixtures de `excel-parity.test.ts` siguen en verde. La migración deja los meses existentes en `DETAILED`/`MONTHLY`, por lo que sus números no cambian. El reparto quincenal es una vista del mismo mes: la 2.ª quincena termina en el disponible del mes y `pay-periods.test.ts` comprueba ese invariante, el corte 1–15/16–fin de mes, los bolsillos mitad y mitad con el centavo impar en la 2.ª y los gastos sin día en la 1.ª.
+
 ## Límite de la conclusión
 
 Las fórmulas compartidas arriba y el contrato aprobado cuentan con regresiones independientes y se aprobaron localmente. El original fue encontrado y permanece en solo lectura. Las decisiones están registradas en `PRODUCT.md`, las instrucciones de agentes y el informe de cierre. F-DATA-04/06 quedan cerrados en el alcance local comprobado; no se certifica identidad matemática universal con un libro que maneja topes, cuotas específicas y precisión de manera distinta. Este cierre tampoco sustituye las comprobaciones externas de staging, Neon, proveedores y operación documentadas en el cierre general.
