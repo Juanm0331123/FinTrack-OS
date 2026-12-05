@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
     formatCompactMoney,
     formatMoney,
+    formatRate,
     parseAmountInput,
     parseDecimalInput,
     percentInputToFraction,
@@ -19,6 +20,14 @@ describe('money formatting', () => {
         expect(formatCompactMoney(200_000)).toBe('200k')
         expect(formatCompactMoney(1_250_000)).toBe('1,3 M')
         expect(formatCompactMoney(900)).toBe('900')
+    })
+})
+
+describe('rate formatting', () => {
+    it('muestra tasas con hasta dos decimales, sin ceros de relleno', () => {
+        expect(formatRate(0.020997)).toBe('2,1\u00a0%')
+        expect(formatRate(0.283243)).toBe('28,32\u00a0%')
+        expect(formatRate(0.02)).toBe('2\u00a0%')
     })
 })
 
