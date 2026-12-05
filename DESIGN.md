@@ -465,6 +465,7 @@ Sizes (symbol height / wordmark): `sm` 28px / 16px, `md` 36px / 18px, `lg` 44px 
 
 ### Dialogs and drawers
 - **Drawer:** right-hand Sheet up to 460px, slides in 220ms and out 160ms with cubic-bezier(0.22, 1, 0.36, 1); scrim fades 200ms in and 150ms out. Changes save as they are made.
+- **Wizard in a drawer:** creating a debt uses a guided flow inside the same Drawer instead of a long form. «Paso N de 5» (announced politely), a five-segment progress bar and a 20px step title that takes focus when the step changes; one question per step in plain language, with an example computed from the person's own numbers on a Primary soft panel; a summary step with «Cambiar» links back to each step and optional settings folded under a disclosure. The footer sticks to the bottom with Cancelar or Atrás on the left and Siguiente or the final action on the right; Siguiente validates the step natively before advancing, and nothing saves until the summary. Editing an existing record keeps the auto-saving form.
 - **Confirmation dialog:** centered Sheet, 11.2px radius, Drawer shadow, the destructive action in Danger style.
 - **Both:** focus moves inside on open, is trapped, returns to the trigger on close; Escape closes; the title names the task.
 

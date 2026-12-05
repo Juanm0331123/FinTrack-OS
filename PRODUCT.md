@@ -32,6 +32,7 @@ Confirmed by the Project Owner on 2026-10-10 after inspecting the original workb
 - **Debt minimums:** the user enters the current statement's minimum payment and updates it when it changes. The app does not derive a fixed-principal installment or a payment from an amortization term. The personal minimum defaults to the total minimum minus the partner's monthly contribution, with an explicit manual override for other agreements, including the workbook's half-minimum row.
 
 The financial reference and portable synthetic fixtures are documented in `docs/qa-excel-paridad.md`. No private values from the original workbook belong in fixtures or product documentation. Any future change to these rules requires an explicit product decision and regression coverage through the financial domain's public interfaces.
+- **Debt interest rate entry:** confirmed by the Project Owner on 2026-12-01. A new debt's rate can be typed as the statement shows it, monthly (M.V.) or effective annual (E.A.). The app converts an effective annual rate with (1 + E.A.)^(1/12) − 1, rounded half up to six decimals, and stores only the monthly rate, so the debt plan and the API are unchanged; the basis the person chose is not stored. Rates shown back to the person (the E.A. equivalent, the interest for the month and the approximate months to pay off) are previews computed with the same monthly cost the plan uses (monthly rate plus insurance) over the personal balance and minimum.
 
 ## Anti-references
 
