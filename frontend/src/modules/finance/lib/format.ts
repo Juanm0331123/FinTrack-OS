@@ -53,6 +53,14 @@ export function formatPercent(value: number, digits = 2) {
     return formatter.format(value)
 }
 
+const rateNumber = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 })
+
+// Tasas de interés (fracción) en porcentaje con hasta dos decimales, igual en Node y en el navegador:
+// 0,020997 → «2,1 %».
+export function formatRate(fraction: number) {
+    return `${rateNumber.format(fraction * 100)}${NBSP}%`
+}
+
 // Máximo que admite el API (numeric(14, 2)) en pesos enteros.
 const MAX_AMOUNT = 999_999_999_999
 

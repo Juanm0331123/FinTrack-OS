@@ -5,82 +5,29 @@ import { useState } from 'react'
 
 import { myMinimumOf, sharedAmountExceedsBalance } from '../domain/debt-plan'
 import type { Debt } from '../domain/types'
-import { roundHalfUp } from '../domain/money'
-import { formatMoney, parseDecimalInput } from '../lib/format'
-import { createId } from '../store/create-id'
+import { formatMoney } from '../lib/format'
 import { useWorkbookActions, useWorkbookState } from '../store/workbook-context'
 import { FtButton } from '../ui/button'
 import { ConfirmDialog, Drawer } from '../ui/drawer'
-import { affixBoxClassName, affixInputClassName, Field, FieldError, inputClassName, MoneyInput, PercentInput, SELECT_CHEVRON_STYLE, Segmented, selectClassName, Switch } from '../ui/fields'
+import { Field, FieldError, inputClassName, MoneyInput, PercentInput, SELECT_CHEVRON_STYLE, Segmented, selectClassName, Switch } from '../ui/fields'
+import {
+    DAY_OPTIONS,
+    type DebtDraft,
+    monthlyRateHint,
+    PAYMENT_CAP_HINT,
+    SHARED_ERROR_ID,
+    SharedPercentInput,
+    sharedErrorOf,
+} from './debt-form-parts'
+import { NewDebtWizard } from './new-debt-wizard'
 
 export type DebtEditorTarget = { debtId: string; mode: 'edit' } | { mode: 'new' }
-
-type DebtDraft = Omit<Debt, 'id' | 'sortOrder'>
-
-const EMPTY_DEBT: DebtDraft = {
-    datesNote: null,
-    dueDay: null,
-    insuranceRate: 0,
-    lender: null,
-    minimumPayment: 0,
-    monthlyRate: 0,
-    myMinimumOverride: null,
-    name: '',
-    notes: null,
-    partnerContribution: 0,
-    paymentCap: null,
-    sharedAmount: 0,
-    sharedPercent: null,
-    sharedWith: null,
-    status: 'ACTIVE',
-    totalBalance: 0,
-}
-
-const DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => index + 1)
-
-const SHARED_ERROR_ID = 'debt-shared-error'
-
-function sharedErrorOf(value: DebtDraft) {
-    return sharedAmountExceedsBalance(value)
-        ? `La parte de la otra persona (${formatMoney(value.sharedAmount)}) no puede superar el saldo total (${formatMoney(value.totalBalance)}).`
-        : null
-}
-
-function SharedPercentInput({ onValueChange, value }: { onValueChange: (value: number) => void; value: number }) {
-    const [draft, setDraft] = useState(() => String(value).replace('.', ','))
-
-    return (
-        <div className={affixBoxClassName}>
-            <input
-                id="debt-shared-percent"
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                className={affixInputClassName}
-                value={draft}
-                onChange={(event) => {
-                    setDraft(event.target.value)
-
-                    const parsed = parseDecimalInput(event.target.value)
-
-                    // El API guarda el porcentaje compartido con 2 decimales.
-                    if (parsed !== null && parsed <= 100) {
-                        onValueChange(roundHalfUp(parsed, 2))
-                    }
-                }}
-            />
-            <span aria-hidden="true" className="text-[13px] text-ft-ink-3">
-                %
-            </span>
-        </div>
-    )
-}
 
 function DebtFields({ onChange, value }: { onChange: (patch: Partial<DebtDraft>) => void; value: DebtDraft }) {
     const [name, setName] = useState(value.name)
     const sharedMode = value.sharedPercent !== null ? 'PERCENT' : 'AMOUNT'
     const manualMinimum = value.myMinimumOverride !== null
-    const autoMinimum = myMinimumOf({ ...value, id: '', myMinimumOverride: null, sortOrder: 0 })
+    const autoMinimum = myMinimumOf({ ...value, myMinimumOverride: null })
     const sharedError = sharedErrorOf(value)
 
     return (
@@ -194,7 +141,7 @@ function DebtFields({ onChange, value }: { onChange: (patch: Partial<DebtDraft>)
                 <FieldError id={SHARED_ERROR_ID} message={sharedError} />
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Tasa M.V." htmlFor="debt-rate" hint="Interés mes vencido.">
+                <Field label="Tasa M.V." htmlFor="debt-rate" hint={monthlyRateHint(value)}>
                     <PercentInput id="debt-rate" value={value.monthlyRate} onValueChange={(monthlyRate) => onChange({ monthlyRate })} />
                 </Field>
                 <Field label="Seguro (% mes)" htmlFor="debt-insurance">
@@ -245,7 +192,7 @@ function DebtFields({ onChange, value }: { onChange: (patch: Partial<DebtDraft>)
             <Field
                 label="Mi tope al mes"
                 htmlFor="debt-cap"
-                hint="Vacío: sin tope. 0: sin abono extra. Un tope menor que la mínima conserva esa cuota, sin superar tu saldo."
+                hint={PAYMENT_CAP_HINT}
             >
                 <MoneyInput
                     id="debt-cap"
@@ -330,54 +277,6 @@ function EditDebtContent({ debt, onClose }: { debt: Debt; onClose: () => void })
     )
 }
 
-function NewDebtContent({ onClose }: { onClose: () => void }) {
-    const actions = useWorkbookActions()
-    const [draft, setDraft] = useState<DebtDraft>(EMPTY_DEBT)
-    // Una deuda nueva = una acción: los reintentos de este formulario conservan su identidad.
-    const [clientId] = useState(createId)
-    const [busy, setBusy] = useState(false)
-    const [error, setError] = useState<string | null>(null)
-    const canSave = draft.name.trim().length > 0 && !busy && !sharedAmountExceedsBalance(draft)
-
-    return (
-        <form
-            onSubmit={async (event) => {
-                event.preventDefault()
-
-                if (!event.currentTarget.reportValidity() || !canSave) {
-                    return
-                }
-
-                setBusy(true)
-                setError(null)
-
-                try {
-                    await actions.createDebt({ ...draft, name: draft.name.trim() }, clientId)
-                    onClose()
-                } catch (createError) {
-                    setError(createError instanceof Error ? createError.message : 'No pudimos guardar la deuda.')
-                    setBusy(false)
-                }
-            }}
-        >
-            <DebtFields value={draft} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} />
-            {error ? (
-                <p role="alert" className="mt-4 text-sm font-medium text-ft-neg">
-                    {error}
-                </p>
-            ) : null}
-            <div className="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-ft-line pt-4">
-                <FtButton type="button" variant="secondary" onClick={onClose}>
-                    Cancelar
-                </FtButton>
-                <FtButton type="submit" variant="primary" disabled={!canSave} loading={busy} loadingLabel="Guardando…">
-                    Guardar deuda
-                </FtButton>
-            </div>
-        </form>
-    )
-}
-
 export function DebtDrawer({
     onOpenChange,
     open,
@@ -407,7 +306,7 @@ export function DebtDrawer({
                     <p className="text-sm text-ft-ink-3">Esta deuda ya no existe.</p>
                 )
             ) : (
-                <NewDebtContent onClose={close} />
+                <NewDebtWizard onClose={close} />
             )}
         </Drawer>
     )

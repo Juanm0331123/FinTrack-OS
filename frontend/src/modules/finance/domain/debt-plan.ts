@@ -116,7 +116,7 @@ export function paymentPeriods(rate: number, payment: number, presentValue: numb
 
 // La parte de la otra persona nunca supera el saldo total (un valor fijo mayor quedó así tras
 // bajar el saldo, o lo guardó una versión anterior): mi saldo no puede ser negativo.
-export function sharedPortionOf(debt: Debt) {
+export function sharedPortionOf(debt: Pick<Debt, 'sharedAmount' | 'sharedPercent' | 'totalBalance'>) {
     const portion = debt.sharedPercent !== null ? roundMoney((debt.totalBalance * debt.sharedPercent) / 100) : debt.sharedAmount
 
     return Math.min(Math.max(0, portion), Math.max(0, debt.totalBalance))
@@ -128,7 +128,7 @@ export function sharedAmountExceedsBalance(debt: Pick<Debt, 'sharedAmount' | 'sh
     return debt.sharedPercent === null && debt.sharedAmount > debt.totalBalance
 }
 
-export function myMinimumOf(debt: Debt) {
+export function myMinimumOf(debt: Pick<Debt, 'minimumPayment' | 'myMinimumOverride' | 'partnerContribution'>) {
     return debt.myMinimumOverride ?? roundMoney(Math.max(0, debt.minimumPayment - debt.partnerContribution))
 }
 
