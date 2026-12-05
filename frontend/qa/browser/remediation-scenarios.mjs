@@ -1,7 +1,7 @@
 // Regresiones de la revisión independiente: UI real y persistencia por la API pública.
 import { network, pathJoin, sleep } from './cdp.mjs'
 
-export function createRemediationScenarios({ qa, seededUser, login, q, result, OUT }) {
+export function createRemediationScenarios({ qa, seededUser, login, nextDebtStep, q, result, OUT }) {
     async function bookUntil(user, predicate) {
         for (let attempt = 0; attempt < 50; attempt += 1) {
             const book = await qa.workbook(user)
@@ -119,7 +119,13 @@ export function createRemediationScenarios({ qa, seededUser, login, q, result, O
             await page.clickAt(q.button('Agregar deuda'))
             await page.waitFor(`!!${q.label('Nombre')}`)
             await page.fill(q.label('Nombre'), 'Monto validado de deuda')
-            const invalid = await invalidSubmission(page, q.label('Saldo total'), 'Guardar deuda', '/api/finance/debts')
+            await nextDebtStep(page, 2)
+            const invalid = await invalidSubmission(page, q.label('Saldo total'), 'Siguiente', '/api/finance/debts')
+            // El helper termina enviando el paso ya corregido: avanza al paso 3.
+            await page.waitFor(`!!${q.text('¿Cuánto pagas al mes?')}`, { label: 'paso 3 del asistente de deuda' })
+            await nextDebtStep(page, 4)
+            await nextDebtStep(page, 5)
+            await page.clickAt(`__qa.byRole('button', 'Guardar deuda', { exact: true })[0]`)
             await page.waitFor('!document.querySelector(\'[role="dialog"]\')')
             const find = (book) => book.debts.filter((debt) => debt.name === 'Monto validado de deuda')
             const debts = find(await bookUntil(user, (book) => find(book).length === 1))

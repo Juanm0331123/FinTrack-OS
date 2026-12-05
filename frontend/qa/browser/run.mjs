@@ -115,6 +115,14 @@ async function login(page, user, month = '2026-10') {
     }
 }
 
+// Asistente de deuda nueva: «Siguiente» valida el paso actual y avanza; se confirma por el título.
+const DEBT_WIZARD_TITLES = ['¿Qué debes?', '¿Cuánto debes?', '¿Cuánto pagas al mes?', '¿Cuánto interés te cobran?', 'Revisa antes de guardar']
+
+async function nextDebtStep(page, toStep) {
+    await page.clickAt(q.button('Siguiente'))
+    await page.waitFor(`!!${q.text(DEBT_WIZARD_TITLES[toStep - 1])}`, { label: `paso ${toStep} del asistente de deuda` })
+}
+
 // En escritorio el cierre de sesión está en el sidebar; en móvil, en el menú de usuario.
 async function logout(page) {
     if (await page.evaluate(`!!__qa.byRole('button', 'Cerrar sesión')[0]`)) {
@@ -423,7 +431,11 @@ const scenarios = {
         await page.clickAt(q.button('Agregar deuda'))
         await page.waitFor(`!!${q.label('Nombre')}`, { label: 'drawer de deuda' })
         await page.fill(q.label('Nombre'), 'Deuda respuesta perdida')
+        await nextDebtStep(page, 2)
         await page.fill(q.label('Saldo total'), '100000')
+        await nextDebtStep(page, 3)
+        await nextDebtStep(page, 4)
+        await nextDebtStep(page, 5)
         await page.intercept({ handle: network.fail('ConnectionReset'), match: (request) => request.method === 'POST' && request.url.endsWith('/api/finance/debts'), stage: 'response', urlPattern: '*api/finance/debts' })
         await page.clickAt(q.button('Guardar deuda'))
         await page.waitFor(`__qa.byRole('alert').length > 0`, { label: 'error de red mostrado' })
@@ -573,11 +585,14 @@ const scenarios = {
         await page.clickAt(q.button('Agregar deuda'))
         await page.waitFor(`!!${q.label('Nombre')}`)
         await page.fill(q.label('Nombre'), 'Compartida')
+        await nextDebtStep(page, 2)
         await page.fill(q.label('Saldo total'), '100')
-        await page.fill(q.label('Valor de la otra persona'), '200')
+        await page.clickAt(q.button('Sí'))
+        await page.waitFor(`!!${q.label('Su parte de la deuda')}`, { label: 'campos de deuda compartida' })
+        await page.fill(q.label('Su parte de la deuda'), '200')
         await sleep(300)
 
-        const observed = await page.evaluate(`({ error: document.getElementById('debt-shared-error')?.textContent ?? '', canSave: !${q.button('Guardar deuda')}.disabled })`)
+        const observed = await page.evaluate(`({ error: document.getElementById('debt-shared-error')?.textContent ?? '', canSave: !${q.button('Siguiente')}.disabled })`)
 
         return result('F-DATA-12', /no puede superar/.test(observed.error) && !observed.canSave, observed, { canSave: false, error: 'no puede superar el saldo total' })
     },
@@ -1005,7 +1020,7 @@ const scenarios = {
 
 // ——— Ejecución ———————————————————————————————————————————————————————————————
 
-Object.assign(scenarios, createRemediationScenarios({ qa, seededUser, login, q, result, OUT }))
+Object.assign(scenarios, createRemediationScenarios({ qa, seededUser, login, nextDebtStep, q, result, OUT }))
 Object.assign(scenarios, createDebtListScenarios({ qa, seededUser, login, q, result, OUT }))
 
 const selected = Object.entries(scenarios).filter(([id]) => !only || only.includes(id))
