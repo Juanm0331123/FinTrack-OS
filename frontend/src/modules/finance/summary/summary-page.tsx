@@ -12,7 +12,9 @@ import { monthLabel } from '../domain/year-month'
 import { useToday } from '../hooks/use-today'
 import { useAccounts, useSettings, useSheets } from '../hooks/use-workbook-data'
 import { formatMoney } from '../lib/format'
+import type { HelpTopic } from '../lib/help-texts'
 import { FtButton } from '../ui/button'
+import { HelpTip } from '../ui/help-tip'
 import { EmptyState, PageHeader } from '../ui/layout-parts'
 import { Panel, PanelHeader } from '../ui/panel'
 import { SummaryChart } from './summary-chart'
@@ -90,18 +92,24 @@ export function SummaryPage() {
                 <>
                     <section aria-label="Totales del año" className="overflow-hidden rounded-xl border border-ft-line">
                         <dl className="grid grid-cols-2 gap-px bg-ft-line-soft lg:grid-cols-4">
-                            {[
-                                { caption: `${summary.rows.length} meses con hoja`, label: 'Ingreso neto del año', value: summary.netIncome },
-                                { caption: `Suscripciones ${formatMoney(summary.subscriptions)}`, label: 'Gastos del año', value: summary.totalExpenses },
-                                { caption: 'Categoría Deuda', label: 'Pagos a deudas', value: summary.debtPayments },
+                            {(
+                                [
+                                { caption: `${summary.rows.length} meses con hoja`, help: 'netIncome', label: 'Ingreso neto del año', value: summary.netIncome },
+                                { caption: `Suscripciones ${formatMoney(summary.subscriptions)}`, help: 'annualExpenses', label: 'Gastos del año', value: summary.totalExpenses },
+                                { caption: 'Categoría Deuda', help: 'debtPayments', label: 'Pagos a deudas', value: summary.debtPayments },
                                 {
                                     caption: `${summary.monthsMeetingCushion} de ${summary.rows.length} meses con meta cumplida`,
+                                    help: 'accumulatedSavings',
                                     label: 'Ahorro acumulado',
                                     value: summary.accumulatedSavings,
                                 },
-                            ].map((item) => (
+                                ] satisfies { caption: string; help: HelpTopic; label: string; value: number }[]
+                            ).map((item) => (
                                 <div key={item.label} className="bg-white px-4 py-4 sm:px-[18px]">
-                                    <dt className="text-[13px] font-medium text-ft-ink-3">{item.label}</dt>
+                                    <dt className="flex items-center gap-1.5 text-[13px] font-medium text-ft-ink-3">
+                                        {item.label}
+                                        <HelpTip topic={item.help} />
+                                    </dt>
                                     <dd className="mt-1 text-xl font-semibold tracking-[-0.015em] text-ft-ink tabular sm:text-[22px]">
                                         {formatMoney(item.value)}
                                     </dd>

@@ -144,7 +144,43 @@ describe('migrations', () => {
         assert.deepEqual(entries, [
             { account_id: '00000000-0000-4000-8000-000000000202', debt_id: null },
             { account_id: '00000000-0000-4000-8000-000000000201', debt_id: '00000000-0000-4000-8000-000000000301' },
+            { account_id: '00000000-0000-4000-8000-000000000201', debt_id: null },
+            { account_id: '00000000-0000-4000-8000-000000000201', debt_id: null },
         ])
+
+        const categories = await query<{ color: string; kind: string; name: string; users: string }>(
+            url,
+            'SELECT name, kind, color, COUNT(*)::text AS users FROM expense_categories GROUP BY name, kind, color, sort_order ORDER BY sort_order',
+        )
+        const userCount = (await query<{ total: string }>(url, 'SELECT COUNT(*)::text AS total FROM users'))[0]!.total
+
+        assert.deepEqual(
+            categories,
+            [
+                { color: 'SKY', kind: 'FIXED', name: 'Fijo', users: userCount },
+                { color: 'VIOLET', kind: 'SUBSCRIPTION', name: 'Suscripción', users: userCount },
+                { color: 'SLATE', kind: 'OTHER', name: 'Otro', users: userCount },
+            ],
+            'every existing person gets the three editable categories once',
+        )
+
+        const linked = await query<{ category: string; category_name: string | null; concept: string }>(
+            url,
+            `SELECT entry.concept, entry.category, category.name AS category_name
+             FROM month_entries entry LEFT JOIN expense_categories category ON category.id = entry.category_id
+             ORDER BY entry.id`,
+        )
+
+        assert.deepEqual(
+            linked,
+            [
+                { category: 'POCKET', category_name: null, concept: 'Mercado' },
+                { category: 'DEBT', category_name: null, concept: 'Cuota tarjeta' },
+                { category: 'FIXED', category_name: 'Fijo', concept: 'Arriendo' },
+                { category: 'SUBSCRIPTION', category_name: 'Suscripción', concept: 'Música' },
+            ],
+            'editable rows keep their type and point to the category of that type; fixed types stay without one',
+        )
 
         const sessions = await query<{ device_name: string | null; id: string; revoked: boolean }>(
             url,
@@ -255,6 +291,7 @@ describe('migrations', () => {
             '20261010000000_credential_binding',
             '20261010010000_operation_fingerprint',
             '20261201000000_income_modes',
+            '20261206000000_expense_categories',
         ])
     })
 })

@@ -5,6 +5,8 @@ import { useId, useState, type ChangeEvent, type ComponentProps, type KeyboardEv
 
 import { cn } from '@/shared/lib/utils'
 import { formatAmount, parseAmountInput, percentInputToFraction, toPercentInput } from '../lib/format'
+import type { HelpTopic } from '../lib/help-texts'
+import { HelpTip } from './help-tip'
 
 // Campo del espacio de trabajo (DESIGN.md › Fields): borde de control (≥ 3:1), hover más oscuro, foco con
 // borde azul y halo, inválido en Negative, deshabilitado y solo lectura sobre Hover Wash con tinta secundaria.
@@ -37,21 +39,34 @@ export const SELECT_CHEVRON_STYLE = {
 export function Field({
     children,
     className,
+    help,
     hint,
     htmlFor,
     label,
 }: {
     children: ReactNode
     className?: string
+    help?: HelpTopic
     hint?: ReactNode
     htmlFor?: string
     label: ReactNode
 }) {
+    const labelElement = (
+        <label htmlFor={htmlFor} className={cn('block text-[13px] font-medium text-ft-ink-2', !help && 'mb-1.5')}>
+            {label}
+        </label>
+    )
+
     return (
         <div className={cn('min-w-0', className)}>
-            <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-medium text-ft-ink-2">
-                {label}
-            </label>
+            {help ? (
+                <div className="mb-1.5 flex items-center gap-1.5">
+                    {labelElement}
+                    <HelpTip topic={help} />
+                </div>
+            ) : (
+                labelElement
+            )}
             {children}
             {hint ? <p className="mt-1.5 text-[12.5px] leading-5 text-ft-ink-3">{hint}</p> : null}
         </div>

@@ -577,7 +577,7 @@ function ReviewStep({
                 </button>
                 {moreOpen ? (
                     <div id="debt-more-options" className="mt-3 flex flex-col gap-4">
-                        <Field label="Mi tope al mes" htmlFor="debt-cap" hint={PAYMENT_CAP_HINT}>
+                        <Field label="Mi tope al mes" htmlFor="debt-cap" hint={PAYMENT_CAP_HINT} help="debtCap">
                             <MoneyInput
                                 id="debt-cap"
                                 placeholder="Sin tope"

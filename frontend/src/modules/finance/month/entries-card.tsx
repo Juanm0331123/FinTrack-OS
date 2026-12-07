@@ -5,25 +5,22 @@ import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react'
 
 import { cn } from '@/shared/lib/utils'
 import { isEntryOverdue } from '../domain/calendar'
-import { CATEGORY_LABELS, CATEGORY_ORDER } from '../domain/categories'
+import { categoryBreakdown, entryCategoryView, type CategoryView } from '../domain/categories'
 import { sumAmounts } from '../domain/money'
 import { isPocket, monthTiming, pocketProgress, type MonthTiming } from '../domain/pockets'
-import type { EntryCategory, MoneyAccount, MonthEntry } from '../domain/types'
+import type { MoneyAccount, MonthEntry } from '../domain/types'
+import { useCategories } from '../hooks/use-workbook-data'
 import { formatMoney } from '../lib/format'
 import { useWorkbookActions } from '../store/workbook-context'
 import { FtButton } from '../ui/button'
-import { CategoryPill, CATEGORY_STYLES } from '../ui/category-pill'
+import { CategoryPill, TONE_STYLES } from '../ui/category-pill'
 import { FieldError, focusNextInGroup, Segmented, useAmountDraft } from '../ui/fields'
 import { Panel, PanelHeader } from '../ui/panel'
 import { paymentStateOf, StatusBadge } from '../ui/status-badge'
 import { PocketBadge } from './pocket-parts'
 
-type Filter = 'ALL' | EntryCategory
-
-const FILTER_OPTIONS: ReadonlyArray<{ label: string; value: Filter }> = [
-    { label: 'Todas', value: 'ALL' },
-    ...CATEGORY_ORDER.map((category) => ({ label: CATEGORY_LABELS[category], value: category })),
-]
+// 'ALL' o la clave de una categoría (id propio o tipo fijo).
+type Filter = string
 
 const UNASSIGNED = 'Sin cuenta asignada'
 
@@ -111,12 +108,14 @@ const AmountCell = memo(function AmountCell({
 
 const EntryRow = memo(function EntryRow({
     accountName,
+    category,
     entry,
     handlers,
     isLate,
     timing,
 }: {
     accountName: string
+    category: CategoryView
     entry: MonthEntry
     handlers: RowHandlers
     isLate: boolean
@@ -139,7 +138,7 @@ const EntryRow = memo(function EntryRow({
                 </button>
             </td>
             <td className="px-3 py-2">
-                <CategoryPill category={entry.category} />
+                <CategoryPill view={category} />
             </td>
             <td className="px-3 py-2 text-ft-ink-2 tabular">{entry.dueDay ? `Día ${entry.dueDay}` : 'Sin día'}</td>
             <td className="px-3 py-2">
@@ -154,18 +153,20 @@ const EntryRow = memo(function EntryRow({
 
 const EntryListItem = memo(function EntryListItem({
     accountName,
+    category,
     entry,
     handlers,
     isLate,
     timing,
 }: {
     accountName: string
+    category: CategoryView
     entry: MonthEntry
     handlers: RowHandlers
     isLate: boolean
     timing: MonthTiming
 }) {
-    const styles = CATEGORY_STYLES[entry.category]
+    const styles = TONE_STYLES[category.tone]
 
     return (
         <li className="flex items-center gap-3 border-b border-ft-line-soft px-4 py-2.5 last:border-b-0">
@@ -177,7 +178,7 @@ const EntryListItem = memo(function EntryListItem({
                 <span className="block truncate font-semibold text-ft-ink">{entry.concept}</span>
                 <span className={cn('flex items-center gap-1.5 truncate text-[12.5px]', isLate ? 'font-medium text-ft-neg' : 'text-ft-ink-3')}>
                     <span aria-hidden="true" className={cn('size-1.5 flex-none rounded-full', styles.dot)} />
-                    <span className="sr-only">{CATEGORY_LABELS[entry.category]}.</span>
+                    <span className="sr-only">{category.label}.</span>
                     {entry.dueDay ? (isLate ? `Vencido · día ${entry.dueDay}` : `Día ${entry.dueDay}`) : 'Sin día'} · {accountName}
                 </span>
             </button>
@@ -219,6 +220,27 @@ export function EntriesCard({
     const [filter, setFilter] = useState<Filter>('ALL')
     const deferredQuery = useDeferredValue(query)
     const accountNames = useMemo(() => new Map(accounts.map((account) => [account.id, account.name])), [accounts])
+    const categories = useCategories()
+    // Una vista por fila, estable mientras no cambien filas ni categorías (las filas son memo).
+    const views = useMemo(() => {
+        const byId = new Map(categories.map((category) => [category.id, category]))
+
+        return new Map(entries.map((entry) => [entry.id, entryCategoryView(entry, byId)]))
+    }, [categories, entries])
+    // Filtros solo con las categorías que tienen filas en esta vista, en el orden del desglose.
+    const filterOptions = useMemo(() => {
+        const present = new Map([...views.values()].map((view) => [view.key, view.label]))
+        const ordered = categoryBreakdown(entries, categories)
+            .map((item) => item.key)
+            .filter((key) => present.has(key))
+        const rest = [...present.keys()].filter((key) => !ordered.includes(key))
+
+        return [
+            { label: 'Todas', value: 'ALL' },
+            ...[...ordered, ...rest].map((key) => ({ label: present.get(key) ?? key, value: key })),
+        ]
+    }, [categories, entries, views])
+    const activeFilter = filterOptions.some((option) => option.value === filter) ? filter : 'ALL'
 
     const onToggle = useCallback(
         (id: string, isPaid: boolean) => actions.updateEntry(yearMonth, id, { isPaid: !isPaid }),
@@ -239,7 +261,7 @@ export function EntriesCard({
 
         return entries
             .filter((entry) => {
-                if (filter !== 'ALL' && entry.category !== filter) {
+                if (activeFilter !== 'ALL' && views.get(entry.id)?.key !== activeFilter) {
                     return false
                 }
 
@@ -252,7 +274,7 @@ export function EntriesCard({
                 return normalize(`${entry.concept} ${account} ${entry.note ?? ''}`).includes(needle)
             })
             .sort((left, right) => (left.dueDay ?? 99) - (right.dueDay ?? 99) || left.sortOrder - right.sortOrder)
-    }, [accountNames, deferredQuery, entries, filter])
+    }, [accountNames, activeFilter, deferredQuery, entries, views])
 
     const shownTotal = sumAmounts(rows)
     const accountNameOf = (entry: MonthEntry) =>
@@ -282,7 +304,7 @@ export function EntriesCard({
                         className="-my-px h-[calc(100%+2px)] min-w-0 flex-1 bg-transparent text-base text-ft-ink focus-field lg:text-sm"
                     />
                 </label>
-                <Segmented scrollable label="Filtrar por categoría" options={FILTER_OPTIONS} value={filter} onChange={setFilter} />
+                <Segmented scrollable label="Filtrar por categoría" options={filterOptions} value={activeFilter} onChange={setFilter} />
             </div>
 
             {rows.length === 0 ? (
@@ -327,6 +349,7 @@ export function EntriesCard({
                                     <EntryRow
                                         key={entry.id}
                                         accountName={accountNameOf(entry)}
+                                        category={views.get(entry.id)!}
                                         entry={entry}
                                         handlers={handlers}
                                         isLate={!isPocket(entry) && isEntryOverdue(entry, yearMonth, todayIso)}
@@ -341,6 +364,7 @@ export function EntriesCard({
                             <EntryListItem
                                 key={entry.id}
                                 accountName={accountNameOf(entry)}
+                                category={views.get(entry.id)!}
                                 entry={entry}
                                 handlers={handlers}
                                 isLate={!isPocket(entry) && isEntryOverdue(entry, yearMonth, todayIso)}
@@ -357,7 +381,7 @@ export function EntriesCard({
                     Agregar fila
                 </FtButton>
                 <p className="text-sm text-ft-ink-2">
-                    {filter === 'ALL' && !deferredQuery.trim() ? 'Total' : 'Total filtrado'}{' '}
+                    {activeFilter === 'ALL' && !deferredQuery.trim() ? 'Total' : 'Total filtrado'}{' '}
                     <span className="text-base font-semibold text-ft-ink tabular">{formatMoney(shownTotal)}</span>
                 </p>
             </div>

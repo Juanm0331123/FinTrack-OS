@@ -9,6 +9,25 @@ export const ENTRY_CATEGORIES = [
 
 export type EntryCategory = (typeof ENTRY_CATEGORIES)[number]
 
+// Tipos con categorías propias (la persona las crea, renombra y archiva). Ahorro, Bolsillo y Deuda
+// son fijos porque tienen reglas propias en los cálculos.
+export const CATEGORY_KINDS = ['FIXED', 'SUBSCRIPTION', 'OTHER'] as const
+
+export type CategoryKind = (typeof CATEGORY_KINDS)[number]
+
+export const CATEGORY_COLORS = ['VIOLET', 'SKY', 'SLATE', 'TEAL', 'INDIGO'] as const
+
+export type CategoryColor = (typeof CATEGORY_COLORS)[number]
+
+export type ExpenseCategory = {
+    archived: boolean
+    color: CategoryColor
+    id: string
+    kind: CategoryKind
+    name: string
+    sortOrder: number
+}
+
 export type LeftoverDestination = 'AVAILABLE' | 'SAVINGS'
 
 // DETAILED: salario base, prestaciones y descuentos (el libro de Excel). NET: solo lo que llega.
@@ -47,6 +66,8 @@ export type MonthEntry = {
     accountId: string | null
     amount: number | null
     category: EntryCategory
+    // Categoría propia de los tipos editables; null en Ahorro, Bolsillo y Deuda.
+    categoryId: string | null
     concept: string
     debtId: string | null
     dueDay: number | null
@@ -103,6 +124,7 @@ export type Debt = {
 
 export type Workbook = {
     accounts: MoneyAccount[]
+    categories: ExpenseCategory[]
     debts: Debt[]
     settings: FinanceSettings
     sheets: MonthSheet[]

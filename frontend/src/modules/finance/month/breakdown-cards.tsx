@@ -1,28 +1,33 @@
+import { useMemo } from 'react'
+
 import { cn } from '@/shared/lib/utils'
-import { CATEGORY_LABELS, CATEGORY_ORDER } from '../domain/categories'
+import { categoryBreakdown } from '../domain/categories'
 import type { AccountTotal } from '../domain/month-sheet'
-import type { EntryCategory } from '../domain/types'
+import type { MonthEntry } from '../domain/types'
+import { useCategories } from '../hooks/use-workbook-data'
 import { formatMoney } from '../lib/format'
-import { CATEGORY_STYLES } from '../ui/category-pill'
+import { TONE_STYLES } from '../ui/category-pill'
 import { Panel, PanelHeader } from '../ui/panel'
 
-export function CategoryBreakdown({ totals }: { totals: Record<EntryCategory, number> }) {
-    const max = Math.max(1, ...CATEGORY_ORDER.map((category) => totals[category]))
+export function CategoryBreakdown({ entries }: { entries: readonly MonthEntry[] }) {
+    const categories = useCategories()
+    const totals = useMemo(() => categoryBreakdown(entries, categories), [categories, entries])
+    const max = Math.max(1, ...totals.map((item) => item.total))
 
     return (
         <Panel aria-labelledby="by-category-title">
             <PanelHeader id="by-category-title" title="Por categoría" />
             <ul className="flex flex-col gap-3 px-4 pb-[18px] sm:px-[18px]">
-                {CATEGORY_ORDER.map((category) => (
-                    <li key={category}>
+                {totals.map((item) => (
+                    <li key={item.key}>
                         <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
-                            <span className="text-ft-ink-2">{CATEGORY_LABELS[category]}</span>
-                            <span className="font-semibold text-ft-ink tabular">{formatMoney(totals[category])}</span>
+                            <span className="min-w-0 truncate text-ft-ink-2">{item.label}</span>
+                            <span className="font-semibold text-ft-ink tabular">{formatMoney(item.total)}</span>
                         </div>
                         <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-ft-muted" aria-hidden="true">
                             <span
-                                className={cn('block h-full rounded-full', CATEGORY_STYLES[category].fill)}
-                                style={{ width: `${(totals[category] / max) * 100}%` }}
+                                className={cn('block h-full rounded-full', TONE_STYLES[item.tone].fill)}
+                                style={{ width: `${(Math.max(0, item.total) / max) * 100}%` }}
                             />
                         </div>
                     </li>

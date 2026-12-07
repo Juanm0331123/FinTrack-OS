@@ -191,6 +191,7 @@ function DebtFields({ onChange, value }: { onChange: (patch: Partial<DebtDraft>)
             </div>
             <Field
                 label="Mi tope al mes"
+                help="debtCap"
                 htmlFor="debt-cap"
                 hint={PAYMENT_CAP_HINT}
             >

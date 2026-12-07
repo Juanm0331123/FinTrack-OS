@@ -57,6 +57,7 @@ type EntrySeed = Pick<MonthEntry, 'category' | 'concept'> &
 function entries(yearMonth: string, seeds: EntrySeed[]): MonthEntry[] {
     return seeds.map((seed, index) => ({
         accountId: 'main',
+        categoryId: null,
         debtId: null,
         dueDay: null,
         isPaid: false,

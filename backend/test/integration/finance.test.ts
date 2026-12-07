@@ -55,6 +55,7 @@ const consumerEntry = z
         accountId: z.string().nullable(),
         amount: z.number().nullable(),
         category: z.enum(['SUBSCRIPTION', 'FIXED', 'POCKET', 'SAVINGS', 'DEBT', 'OTHER']),
+        categoryId: z.string().nullable(),
         concept: z.string(),
         debtId: z.string().nullable(),
         dueDay: z.number().nullable(),
@@ -68,6 +69,18 @@ const consumerEntry = z
 const consumerWorkbook = z
     .object({
         accounts: z.array(z.object({ archived: z.boolean(), id: z.string(), name: z.string(), sortOrder: z.number() }).strict()),
+        categories: z.array(
+            z
+                .object({
+                    archived: z.boolean(),
+                    color: z.enum(['VIOLET', 'SKY', 'SLATE', 'TEAL', 'INDIGO']),
+                    id: z.string(),
+                    kind: z.enum(['FIXED', 'SUBSCRIPTION', 'OTHER']),
+                    name: z.string(),
+                    sortOrder: z.number(),
+                })
+                .strict(),
+        ),
         debts: z.array(z.object({ id: z.string(), name: z.string(), totalBalance: z.number() }).passthrough()),
         settings: z.object({ benefitsRate: z.number(), cushionAmount: z.number(), debtStrategy: z.string(), redirectDebtOverpayments: z.boolean() }).strict(),
         sheets: z.array(
@@ -102,6 +115,7 @@ describe('workbook initialisation (DATA-14) and contract', () => {
         assert.deepEqual(responses.map((response) => response.status), Array(8).fill(200))
         assert.equal(await prisma.financeSettings.count({ where: { userId: session.userId } }), 1)
         assert.equal(await prisma.moneyAccount.count({ where: { userId: session.userId } }), 1)
+        assert.equal(await prisma.expenseCategory.count({ where: { userId: session.userId } }), 3)
     })
 
     it('returns exactly the shape the frontend consumes', async () => {

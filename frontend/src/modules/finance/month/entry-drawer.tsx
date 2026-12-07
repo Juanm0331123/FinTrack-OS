@@ -4,11 +4,19 @@ import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { cn } from '@/shared/lib/utils'
-import { CATEGORY_LABELS, CATEGORY_ORDER } from '../domain/categories'
-import type { Debt, EntryCategory, MoneyAccount, MonthEntry } from '../domain/types'
+import {
+    categoryChoices,
+    categoryView,
+    defaultCategoryIdFor,
+    FIXED_CATEGORIES,
+    fixedCategoryView,
+    type CategoryView,
+} from '../domain/categories'
+import type { Debt, EntryCategory, ExpenseCategory, MoneyAccount, MonthEntry } from '../domain/types'
+import { useCategories } from '../hooks/use-workbook-data'
 import { useWorkbookActions, useWorkbookState } from '../store/workbook-context'
 import { FtButton } from '../ui/button'
-import { CATEGORY_STYLES } from '../ui/category-pill'
+import { TONE_STYLES } from '../ui/category-pill'
 import { ConfirmDialog, Drawer } from '../ui/drawer'
 import { Field, inputClassName, MoneyInput, SELECT_CHEVRON_STYLE, selectClassName, Switch } from '../ui/fields'
 import { PocketSpends, spendAmountInputId } from './pocket-spends'
@@ -16,12 +24,34 @@ import { PocketSpends, spendAmountInputId } from './pocket-spends'
 // dueDay: día sugerido al crear desde una quincena (la 2.ª sugiere el 16 para que el gasto se quede en ella).
 export type EntryEditorTarget = { entryId: string; focus?: 'spend'; mode: 'edit' } | { dueDay?: number; mode: 'new' }
 
-type EntryDraft = Pick<MonthEntry, 'accountId' | 'amount' | 'category' | 'concept' | 'debtId' | 'dueDay' | 'isPaid' | 'note'>
+type EntryDraft = Pick<
+    MonthEntry,
+    'accountId' | 'amount' | 'category' | 'categoryId' | 'concept' | 'debtId' | 'dueDay' | 'isPaid' | 'note'
+>
+
+// Opción del selector: una categoría propia (con su tipo) o uno de los tipos fijos.
+type CategoryOption = { category: EntryCategory; categoryId: string | null; view: CategoryView }
+
+function categoryOptions(categories: readonly ExpenseCategory[], currentId: string | null): CategoryOption[] {
+    return [
+        ...categoryChoices(categories, currentId).map((category) => ({
+            category: category.kind,
+            categoryId: category.id,
+            view: categoryView(category),
+        })),
+        ...FIXED_CATEGORIES.map((category) => ({ category, categoryId: null, view: fixedCategoryView(category) })),
+    ]
+}
+
+function isSelected(option: CategoryOption, value: Pick<EntryDraft, 'category' | 'categoryId'>) {
+    return option.categoryId ? option.categoryId === value.categoryId : option.category === value.category
+}
 
 const EMPTY_DRAFT: EntryDraft = {
     accountId: null,
     amount: null,
     category: 'FIXED',
+    categoryId: null,
     concept: '',
     debtId: null,
     dueDay: null,
@@ -33,6 +63,7 @@ const DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => index + 1)
 
 function EntryFields({
     accounts,
+    categories,
     categoryLocked = false,
     debts,
     idPrefix,
@@ -40,6 +71,7 @@ function EntryFields({
     value,
 }: {
     accounts: readonly MoneyAccount[]
+    categories: readonly ExpenseCategory[]
     categoryLocked?: boolean
     debts: readonly Debt[]
     idPrefix: string
@@ -94,34 +126,39 @@ function EntryFields({
                     </p>
                 ) : null}
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                    {CATEGORY_ORDER.map((category) => (
-                        <label
-                            key={category}
-                            className={cn(
-                                'flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[13px] font-medium transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ft-focus',
-                                value.category === category
-                                    ? cn('border-transparent', CATEGORY_STYLES[category].pill)
-                                    : 'border-ft-line text-ft-ink-2 hover:bg-ft-hover',
-                                categoryLocked && value.category !== category && 'cursor-not-allowed opacity-50 hover:bg-transparent',
-                            )}
-                        >
-                            <input
-                                type="radio"
-                                name={`${idPrefix}-category`}
-                                value={category}
-                                checked={value.category === category}
-                                onChange={() =>
-                                    onChange({
-                                        category: category as EntryCategory,
-                                        ...(category === 'DEBT' ? {} : { debtId: null }),
-                                    })
-                                }
-                                className="sr-only"
-                            />
-                            <span aria-hidden="true" className={cn('size-2 rounded-full', CATEGORY_STYLES[category].dot)} />
-                            {CATEGORY_LABELS[category]}
-                        </label>
-                    ))}
+                    {categoryOptions(categories, value.categoryId).map((option) => {
+                        const selected = isSelected(option, value)
+
+                        return (
+                            <label
+                                key={option.view.key}
+                                className={cn(
+                                    'flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[13px] font-medium transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ft-focus',
+                                    selected
+                                        ? cn('border-transparent', TONE_STYLES[option.view.tone].pill)
+                                        : 'border-ft-line text-ft-ink-2 hover:bg-ft-hover',
+                                    categoryLocked && !selected && 'cursor-not-allowed opacity-50 hover:bg-transparent',
+                                )}
+                            >
+                                <input
+                                    type="radio"
+                                    name={`${idPrefix}-category`}
+                                    value={option.view.key}
+                                    checked={selected}
+                                    onChange={() =>
+                                        onChange({
+                                            category: option.category,
+                                            categoryId: option.categoryId,
+                                            ...(option.category === 'DEBT' ? {} : { debtId: null }),
+                                        })
+                                    }
+                                    className="sr-only"
+                                />
+                                <span aria-hidden="true" className={cn('size-2 flex-none rounded-full', TONE_STYLES[option.view.tone].dot)} />
+                                <span className="truncate">{option.view.label}</span>
+                            </label>
+                        )
+                    })}
                 </div>
             </fieldset>
             {value.category === 'DEBT' ? (
@@ -212,6 +249,7 @@ function EditEntryContent({
     yearMonth: string
 }) {
     const actions = useWorkbookActions()
+    const categories = useCategories()
     const [confirming, setConfirming] = useState(false)
     const applyChange = (patch: Partial<EntryDraft>) => {
         if (patch.concept === undefined) {
@@ -240,6 +278,7 @@ function EditEntryContent({
             <EntryFields
                 key={entry.id}
                 accounts={accounts}
+                categories={categories}
                 categoryLocked={entry.category === 'POCKET' && entry.spends.length > 0}
                 debts={debts}
                 idPrefix={`entry-${entry.id}`}
@@ -285,9 +324,11 @@ function NewEntryContent({
     yearMonth: string
 }) {
     const actions = useWorkbookActions()
+    const categories = useCategories()
     const [draft, setDraft] = useState<EntryDraft>(() => ({
         ...EMPTY_DRAFT,
         accountId: accounts.find((account) => !account.archived)?.id ?? null,
+        categoryId: defaultCategoryIdFor(categories, 'FIXED'),
         dueDay: dueDay ?? null,
     }))
     const canSave = draft.concept.trim().length > 0
@@ -307,6 +348,7 @@ function NewEntryContent({
         >
             <EntryFields
                 accounts={accounts}
+                categories={categories}
                 debts={debts}
                 idPrefix="new-entry"
                 value={draft}

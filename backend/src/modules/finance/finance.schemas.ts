@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import {
+    CATEGORY_COLORS,
+    CATEGORY_KINDS,
     DEBT_STATUSES,
     DEBT_STRATEGIES,
     ENTRY_CATEGORIES,
@@ -177,12 +179,42 @@ export const updateSheetSchema = z.object({
         .refine(hasChanges, changesMessage),
 })
 
+const categoryNameSchema = requiredText(40, 'El nombre de la categoría')
+const categoryKindSchema = z.enum(CATEGORY_KINDS, { error: 'El tipo debe ser gasto o suscripción.' })
+const categoryColorSchema = z.enum(CATEGORY_COLORS, { error: 'El color no es válido.' })
+
+export const createCategorySchema = z.object({
+    body: z
+        .object({
+            color: categoryColorSchema,
+            id: idSchema.optional(),
+            kind: categoryKindSchema,
+            name: categoryNameSchema,
+        })
+        .strict(),
+})
+
+export const updateCategorySchema = z.object({
+    params: idParams,
+    body: z
+        .object({
+            archived: z.boolean().optional(),
+            color: categoryColorSchema.optional(),
+            kind: categoryKindSchema.optional(),
+            name: categoryNameSchema.optional(),
+            sortOrder: sortOrderSchema.optional(),
+        })
+        .strict()
+        .refine(hasChanges, changesMessage),
+})
+
 const entryConceptSchema = requiredText(120, 'El concepto')
 
 const entryFieldsSchema = z.object({
     accountId: idSchema.nullable().optional(),
     amount: nullableAmountSchema.optional(),
     category: z.enum(ENTRY_CATEGORIES).optional(),
+    categoryId: idSchema.nullable().optional(),
     debtId: idSchema.nullable().optional(),
     dueDay: dueDaySchema.nullable().optional(),
     isPaid: z.boolean().optional(),
@@ -291,6 +323,8 @@ export const updateDebtSchema = z.object({
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>['body']
 export type CreateAccountInput = z.infer<typeof createAccountSchema>['body']
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>['body']
+export type CreateCategoryInput = z.infer<typeof createCategorySchema>['body']
+export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>['body']
 export type CreateSheetInput = z.infer<typeof createSheetSchema>['body']
 export type CopyPreviousSheetInput = NonNullable<z.infer<typeof copyPreviousSheetSchema>['body']>
 export type WorkbookQuery = z.infer<typeof workbookQuerySchema>['query']

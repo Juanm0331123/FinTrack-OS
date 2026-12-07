@@ -1,6 +1,7 @@
 import type {
     Debt,
     EntryCategory,
+    ExpenseCategory,
     FinanceSettings,
     MoneyAccount,
     MonthEntry,
@@ -21,6 +22,12 @@ export const accounts: MoneyAccount[] = [
     { archived: true, id: 'old', name: 'Cuenta vieja', sortOrder: 3 },
 ]
 
+export const categories: ExpenseCategory[] = [
+    { archived: false, color: 'SKY', id: 'cat-fixed', kind: 'FIXED', name: 'Fijo', sortOrder: 0 },
+    { archived: false, color: 'VIOLET', id: 'cat-subscription', kind: 'SUBSCRIPTION', name: 'Suscripción', sortOrder: 1 },
+    { archived: false, color: 'SLATE', id: 'cat-other', kind: 'OTHER', name: 'Otro', sortOrder: 2 },
+]
+
 let sequence = 0
 
 export function entry(
@@ -35,6 +42,7 @@ export function entry(
         accountId: null,
         amount,
         category,
+        categoryId: null,
         concept,
         debtId: null,
         dueDay: null,

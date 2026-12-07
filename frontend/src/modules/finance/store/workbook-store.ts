@@ -1,15 +1,20 @@
 import {
     FinanceApiError,
     type AccountInput,
+    type CategoryInput,
     type DebtInput,
     type EntryInput,
     type FinanceApi,
+    type NewCategoryInput,
     type SheetFieldsInput,
     type SpendInput,
 } from '../api/finance-api'
+import { defaultCategoryIdFor, isCategoryKind } from '../domain/categories'
 import { sortSpends } from '../domain/pockets'
 import type {
     Debt,
+    EntryCategory,
+    ExpenseCategory,
     FinanceSettings,
     MoneyAccount,
     MonthEntry,
@@ -96,11 +101,57 @@ function canonicalFields<T>(result: T | null, fields: string[]): Partial<T> {
     return Object.fromEntries(fields.filter((field) => field in source).map((field) => [field, source[field]])) as Partial<T>
 }
 
+// Lo que viaja de la categoría de una fila: con categoría propia solo su id (el servidor deriva
+// el tipo, así un cambio de tipo aún en cola no choca); un tipo editable sin categoría deja que el
+// servidor elija la de ese tipo; un tipo fijo va sin categoría.
+function categoryPayload(fields: Pick<EntryInput, 'category' | 'categoryId'>): Pick<EntryInput, 'category' | 'categoryId'> {
+    const { category, categoryId } = fields
+
+    if (categoryId) {
+        return { categoryId }
+    }
+
+    if (category !== undefined && isCategoryKind(category)) {
+        return { category }
+    }
+
+    return {
+        ...(category !== undefined ? { category } : {}),
+        ...(categoryId !== undefined ? { categoryId } : {}),
+    }
+}
+
+function entryPatchPayload(patch: EntryInput): EntryInput {
+    const { category, categoryId, ...rest } = patch
+
+    return { ...rest, ...categoryPayload({ category, categoryId }) }
+}
+
+// Un cambio de tipo de una categoría mueve sus filas con ella (como la llave en cascada del
+// servidor): los cálculos por tipo se actualizan al instante.
+function retagEntries(workbook: Workbook, categoryId: string, kind: EntryCategory): Workbook {
+    return {
+        ...workbook,
+        sheets: workbook.sheets.map((sheet) =>
+            sheet.entries.some((entry) => entry.categoryId === categoryId && entry.category !== kind)
+                ? {
+                      ...sheet,
+                      entries: sheet.entries.map((entry) => (entry.categoryId === categoryId ? { ...entry, category: kind } : entry)),
+                  }
+                : sheet,
+        ),
+    }
+}
+
+function sortCategories(categories: ExpenseCategory[]) {
+    return [...categories].sort((left, right) => left.sortOrder - right.sortOrder)
+}
+
 function entryPayload(entry: MonthEntry) {
     return {
         accountId: entry.accountId,
         amount: entry.amount,
-        category: entry.category,
+        ...categoryPayload(entry),
         concept: entry.concept,
         debtId: entry.debtId,
         dueDay: entry.dueDay,
@@ -382,6 +433,65 @@ export function createWorkbookStore(api: FinanceApi) {
             return result.result
         },
 
+        // Con el nombre de una archivada se restaura esa (conserva su id y sus filas) con el tipo y
+        // el color elegidos; si no, se crea con un id estable por nombre para reintentos.
+        async createCategory(input: NewCategoryInput) {
+            const name = input.name.trim()
+            const archived = state.workbook?.categories.find(
+                (category) => category.archived && accountNameKey(category.name) === accountNameKey(name),
+            )
+            const category = archived
+                ? await api.updateCategory(archived.id, { archived: false, color: input.color, kind: input.kind })
+                : await withOperationId(`category:${accountNameKey(name)}`, (id) => api.createCategory({ ...input, id, name }))
+
+            updateWorkbook((workbook) =>
+                retagEntries(
+                    {
+                        ...workbook,
+                        categories: sortCategories([...workbook.categories.filter((item) => item.id !== category.id), category]),
+                    },
+                    category.id,
+                    category.kind,
+                ),
+            )
+
+            return category
+        },
+
+        updateCategory(id: string, patch: CategoryInput) {
+            updateWorkbook((workbook) => {
+                const next = {
+                    ...workbook,
+                    categories: workbook.categories.map((category) => (category.id === id ? { ...category, ...patch } : category)),
+                }
+
+                return patch.kind ? retagEntries(next, id, patch.kind) : next
+            })
+            queue.patch(`category:${id}`, patch, (merged) => api.updateCategory(id, merged), (saved, fields) =>
+                updateWorkbook((workbook) => ({
+                    ...workbook,
+                    categories: workbook.categories.map((category) =>
+                        category.id === id ? { ...category, ...canonicalFields(saved, fields) } : category,
+                    ),
+                })),
+            )
+        },
+
+        // Sin filas se borra; con filas el servidor la archiva y las filas la conservan.
+        async removeCategory(id: string) {
+            const result = await api.deleteCategory(id)
+
+            updateWorkbook((workbook) => ({
+                ...workbook,
+                categories:
+                    result.result === 'deleted'
+                        ? workbook.categories.filter((category) => category.id !== id)
+                        : workbook.categories.map((category) => (category.id === id ? result.category : category)),
+            }))
+
+            return result.result
+        },
+
         async createSheet(yearMonth: string, copyFrom: 'NONE' | 'PREVIOUS') {
             const sheet = await withOperationId(`create:${yearMonth}:${copyFrom}`, (operationId) =>
                 api.createSheet({ copyFrom, operationId, yearMonth }),
@@ -435,10 +545,14 @@ export function createWorkbookStore(api: FinanceApi) {
 
             const id = createId()
             const sortOrder = sheet.entries.reduce((max, entry) => Math.max(max, entry.sortOrder), -1) + 1
+            const category = draft.category ?? 'OTHER'
             const entry: MonthEntry = {
                 accountId: draft.accountId ?? null,
                 amount: draft.amount ?? null,
-                category: draft.category ?? 'OTHER',
+                category,
+                categoryId: isCategoryKind(category)
+                    ? (draft.categoryId ?? defaultCategoryIdFor(state.workbook?.categories ?? [], category))
+                    : null,
                 concept: draft.concept.trim(),
                 debtId: draft.debtId ?? null,
                 dueDay: draft.dueDay ?? null,
@@ -487,7 +601,7 @@ export function createWorkbookStore(api: FinanceApi) {
         updateEntry(yearMonth: string, id: string, patch: EntryInput) {
             updateEntryIn(yearMonth, id, (entry) => ({ ...entry, ...patch }))
             // Si la fila se retiró (creación rechazada o borrada) el parche ya no tiene destino.
-            queue.patch(`entry:${id}`, patch, (merged) => (findEntry(yearMonth, id) ? api.updateEntry(id, merged) : Promise.resolve(null)), (saved, fields) =>
+            queue.patch(`entry:${id}`, patch, (merged) => (findEntry(yearMonth, id) ? api.updateEntry(id, entryPatchPayload(merged)) : Promise.resolve(null)), (saved, fields) =>
                 updateEntryIn(yearMonth, id, (entry) => ({ ...entry, ...canonicalFields(saved, fields) })),
             )
         },

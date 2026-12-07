@@ -6,16 +6,27 @@ import {
     RequestValidationError,
     type ValidationIssue,
 } from '../../utils/app-error.ts'
-import { toAccountDto, toDebtDto, toEntryDto, toSettingsDto, toSheetDto, toSheetFieldsDto, toSpendDto } from './finance.mappers.ts'
+import {
+    toAccountDto,
+    toCategoryDto,
+    toDebtDto,
+    toEntryDto,
+    toSettingsDto,
+    toSheetDto,
+    toSheetFieldsDto,
+    toSpendDto,
+} from './finance.mappers.ts'
 import { FinanceRepository } from './finance.repository.ts'
 import type {
     CopyPreviousSheetInput,
     CreateAccountInput,
+    CreateCategoryInput,
     CreateDebtInput,
     CreateEntryInput,
     CreateSheetInput,
     CreateSpendInput,
     UpdateAccountInput,
+    UpdateCategoryInput,
     UpdateDebtInput,
     UpdateEntryInput,
     UpdateSettingsInput,
@@ -23,13 +34,14 @@ import type {
     UpdateSpendInput,
     WorkbookQuery,
 } from './finance.schemas.ts'
-import type { DecimalLike, WorkbookDto } from './finance.types.ts'
+import { CATEGORY_KINDS, type CategoryKind, type DecimalLike, type EntryCategory, type WorkbookDto } from './finance.types.ts'
 import { toNullableNumber, toNumber } from './finance.mappers.ts'
 import { buildCopiedEntries, buildCopiedIncome, buildInheritedIncome } from './sheet-copy.ts'
 
 // Cuotas funcionales por usuario: acotan el tamaño del libro y el costo de cada lectura.
 export const FINANCE_LIMITS = {
     accounts: 50,
+    categories: 30,
     debts: 100,
     entriesPerSheet: 300,
     sheets: 240,
@@ -90,6 +102,21 @@ function touchesSharedTerms(input: UpdateDebtInput) {
     return input.sharedAmount !== undefined || input.sharedPercent !== undefined || input.totalBalance !== undefined
 }
 
+function isCategoryKind(category: EntryCategory): category is CategoryKind {
+    return (CATEGORY_KINDS as readonly string[]).includes(category)
+}
+
+function categoryIssue(message: string) {
+    return new RequestValidationError('Revisa los datos enviados.', [{ field: 'categoryId', message }])
+}
+
+const categoryNameTaken = () => new ConflictError('Ya tienes una categoría con ese nombre.', 'CATEGORY_NAME_TAKEN')
+
+const lastCategory = () =>
+    new ConflictError('Necesitas al menos una categoría activa para tus gastos. Crea otra antes de archivar esta.', 'LAST_CATEGORY')
+
+type EntryCategoryFields = { category?: EntryCategory; categoryId?: string | null }
+
 function assertDateInMonth(spentOn: string, yearMonth: string) {
     if (!spentOn.startsWith(`${yearMonth}-`)) {
         throw new RequestValidationError('Revisa los datos enviados.', [
@@ -108,15 +135,17 @@ export class FinanceService {
     async getWorkbook(userId: string, period: WorkbookQuery = {}): Promise<WorkbookDto> {
         await this.repository.ensureFinanceDefaults(userId)
 
-        const [settings, accounts, sheets, debts] = await Promise.all([
+        const [settings, accounts, categories, sheets, debts] = await Promise.all([
             this.repository.findSettings(userId),
             this.repository.listAccounts(userId),
+            this.repository.listCategories(userId),
             this.repository.listSheets(userId, period),
             this.repository.listDebts(userId),
         ])
 
         return {
             accounts: accounts.map(toAccountDto),
+            categories: categories.map(toCategoryDto),
             debts: debts.map(toDebtDto),
             settings: toSettingsDto(settings),
             sheets: sheets.map(toSheetDto),
@@ -193,6 +222,79 @@ export class FinanceService {
         return outcome.result === 'deleted'
             ? { id, result: 'deleted' as const }
             : { account: toAccountDto(outcome.account), result: 'archived' as const }
+    }
+
+    async createCategory(userId: string, input: CreateCategoryInput): Promise<Created<ReturnType<typeof toCategoryDto>>> {
+        if (input.id) {
+            const replay = await this.replayCategory(userId, input)
+
+            if (replay) {
+                return replay
+            }
+        }
+
+        try {
+            const result = await this.repository.createCategory({ ...input, userId }, FINANCE_LIMITS.categories)
+
+            switch (result.status) {
+                case 'created':
+                    return { replayed: false, value: toCategoryDto(result.category) }
+                case 'id-taken':
+                    return (await this.replayCategory(userId, input)) ?? throwIdempotencyConflict()
+                case 'name-taken':
+                    throw categoryNameTaken()
+                case 'limit-reached':
+                    throw limitReached(`Puedes tener hasta ${FINANCE_LIMITS.categories} categorías.`)
+            }
+        } catch (error) {
+            if (!isUniqueViolation(error)) {
+                throw error
+            }
+
+            const replay = input.id ? await this.replayCategory(userId, input) : null
+
+            if (replay) {
+                return replay
+            }
+
+            throw categoryNameTaken()
+        }
+    }
+
+    async updateCategory(userId: string, id: string, input: UpdateCategoryInput) {
+        try {
+            const result = await this.repository.updateCategory(userId, id, input)
+
+            switch (result.status) {
+                case 'missing':
+                    throw new NotFoundError('No encontramos esa categoría.')
+                case 'last-category':
+                    throw lastCategory()
+                case 'updated':
+                    return toCategoryDto(result.category)
+            }
+        } catch (error) {
+            if (isUniqueViolation(error)) {
+                throw categoryNameTaken()
+            }
+
+            throw error
+        }
+    }
+
+    async deleteCategory(userId: string, id: string) {
+        const outcome = await this.repository.deleteOrArchiveCategory(userId, id)
+
+        switch (outcome.status) {
+            case 'missing':
+                throw new NotFoundError('No encontramos esa categoría.')
+            case 'last-category':
+                throw lastCategory()
+            case 'deleted':
+                return { id, result: 'deleted' as const }
+            case 'archived':
+                return { category: toCategoryDto(outcome.category), result: 'archived' as const }
+        }
     }
 
     async createSheet(userId: string, input: CreateSheetInput): Promise<Created<ReturnType<typeof toSheetDto>>> {
@@ -282,11 +384,17 @@ export class FinanceService {
 
         await this.assertReferences(userId, input.accountId, input.debtId)
 
+        const resolved = await this.resolveEntryCategory(userId, {
+            category: input.category ?? (input.categoryId ? undefined : 'OTHER'),
+            categoryId: input.categoryId,
+        })
+
         try {
             const result = await this.repository.createEntry({
                 accountId: input.accountId ?? null,
                 amount: input.amount ?? null,
-                category: input.category ?? 'OTHER',
+                category: resolved.category ?? 'OTHER',
+                categoryId: resolved.categoryId ?? null,
                 concept: input.concept,
                 debtId: input.debtId ?? null,
                 dueDay: input.dueDay ?? null,
@@ -331,11 +439,13 @@ export class FinanceService {
 
         await this.assertReferences(userId, input.accountId, input.debtId)
 
+        const resolved = await this.resolveEntryCategory(userId, input, entry)
+
         // La decisión sobre los gastos se toma dentro de la transacción con la fila bloqueada: la
         // categoría leída aquí puede haber cambiado (otro cambio pudo convertirla en bolsillo y
         // registrarle gastos).
-        const toNonPocket = input.category !== undefined && input.category !== 'POCKET'
-        const result = await this.repository.updateEntry(userId, id, input, toNonPocket)
+        const toNonPocket = resolved.category !== undefined && resolved.category !== 'POCKET'
+        const result = await this.repository.updateEntry(userId, id, { ...input, ...resolved }, toNonPocket)
 
         if (result.blocked) {
             throw new ConflictError(
@@ -514,6 +624,76 @@ export class FinanceService {
         await this.repository.deleteDebt(userId, id)
 
         return { deleted: true as const, id }
+    }
+
+    // Tipo y categoría propia de una fila. Con categoría, el tipo es el de la categoría (y uno
+    // distinto en la misma petición es un error). Ahorro, Bolsillo y Deuda nunca llevan categoría.
+    // Un cliente que solo envía un tipo editable conserva la categoría actual si es de ese tipo o
+    // recibe la primera de ese tipo. Una categoría archivada solo la conserva la fila que ya la tiene.
+    private async resolveEntryCategory(
+        userId: string,
+        requested: EntryCategoryFields,
+        current?: { category: EntryCategory; categoryId: string | null },
+    ): Promise<EntryCategoryFields> {
+        if (requested.categoryId) {
+            const category = await this.repository.findCategory(userId, requested.categoryId)
+
+            if (!category) {
+                throw categoryIssue('La categoría no existe.')
+            }
+
+            if (category.archivedAt && category.id !== current?.categoryId) {
+                throw categoryIssue('Esa categoría está archivada. Restáurala en Configuración para usarla.')
+            }
+
+            if (requested.category !== undefined && requested.category !== category.kind) {
+                throw categoryIssue('El tipo no coincide con la categoría elegida.')
+            }
+
+            return { category: category.kind, categoryId: category.id }
+        }
+
+        if (requested.categoryId === null) {
+            if (isCategoryKind(requested.category ?? current?.category ?? 'OTHER')) {
+                throw categoryIssue('Elige una categoría para este gasto.')
+            }
+
+            return { category: requested.category, categoryId: null }
+        }
+
+        if (requested.category === undefined) {
+            return {}
+        }
+
+        if (!isCategoryKind(requested.category)) {
+            return { category: requested.category, categoryId: null }
+        }
+
+        if (current?.categoryId && current.category === requested.category) {
+            return { category: requested.category }
+        }
+
+        return { category: requested.category, categoryId: await this.repository.categoryIdForKind(userId, requested.category) }
+    }
+
+    // Mismo dueño, nombre, tipo y color es un reintento; cualquier diferencia, un conflicto.
+    private async replayCategory(userId: string, input: CreateCategoryInput) {
+        const existing = await this.repository.findCategoryForReplay(input.id!)
+
+        if (!existing) {
+            return null
+        }
+
+        if (
+            existing.userId !== userId ||
+            existing.nameKey !== input.name.trim().normalize('NFC').toLowerCase() ||
+            existing.kind !== input.kind ||
+            existing.color !== input.color
+        ) {
+            throw idempotencyConflict()
+        }
+
+        return { replayed: true, value: toCategoryDto(existing) }
     }
 
     private async replayDebt(userId: string, input: CreateDebtInput) {

@@ -7,6 +7,11 @@ export const ENTRY_CATEGORIES = [
     'OTHER',
 ] as const
 
+// Tipos que pueden tener categorías propias. Ahorro, Bolsillo y Deuda son fijos.
+export const CATEGORY_KINDS = ['FIXED', 'SUBSCRIPTION', 'OTHER'] as const
+
+export const CATEGORY_COLORS = ['VIOLET', 'SKY', 'SLATE', 'TEAL', 'INDIGO'] as const
+
 export const LEFTOVER_DESTINATIONS = ['AVAILABLE', 'SAVINGS'] as const
 
 export const INCOME_MODES = ['DETAILED', 'NET'] as const
@@ -18,6 +23,10 @@ export const DEBT_STATUSES = ['ACTIVE', 'PAID'] as const
 export const DEBT_STRATEGIES = ['AVALANCHE', 'HIGHEST_PAYMENT', 'LOWEST_PAYMENT', 'RECOMMENDED'] as const
 
 export type EntryCategory = (typeof ENTRY_CATEGORIES)[number]
+
+export type CategoryKind = (typeof CATEGORY_KINDS)[number]
+
+export type CategoryColor = (typeof CATEGORY_COLORS)[number]
 
 export type LeftoverDestination = (typeof LEFTOVER_DESTINATIONS)[number]
 
@@ -45,6 +54,15 @@ export type MoneyAccountDto = {
     sortOrder: number
 }
 
+export type ExpenseCategoryDto = {
+    archived: boolean
+    color: CategoryColor
+    id: string
+    kind: CategoryKind
+    name: string
+    sortOrder: number
+}
+
 export type PocketSpendDto = {
     amount: number
     id: string
@@ -56,6 +74,7 @@ export type MonthEntryDto = {
     accountId: string | null
     amount: number | null
     category: EntryCategory
+    categoryId: string | null
     concept: string
     debtId: string | null
     dueDay: number | null
@@ -110,6 +129,7 @@ export type DebtDto = {
 
 export type WorkbookDto = {
     accounts: MoneyAccountDto[]
+    categories: ExpenseCategoryDto[]
     debts: DebtDto[]
     settings: FinanceSettingsDto
     sheets: MonthSheetDto[]
@@ -129,6 +149,15 @@ export type AccountRecord = {
     sortOrder: number
 }
 
+export type CategoryRecord = {
+    archivedAt: Date | null
+    color: CategoryColor
+    id: string
+    kind: EntryCategory
+    name: string
+    sortOrder: number
+}
+
 export type SpendRecord = {
     amount: DecimalLike
     id: string
@@ -140,6 +169,7 @@ export type EntryRecord = {
     accountId: string | null
     amount: DecimalLike | null
     category: EntryCategory
+    categoryId: string | null
     concept: string
     debtId: string | null
     dueDay: number | null

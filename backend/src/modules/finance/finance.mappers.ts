@@ -1,9 +1,12 @@
 import type {
     AccountRecord,
+    CategoryKind,
+    CategoryRecord,
     DebtDto,
     DebtRecord,
     DecimalLike,
     EntryRecord,
+    ExpenseCategoryDto,
     FinanceSettingsDto,
     MoneyAccountDto,
     MonthEntryDto,
@@ -49,6 +52,18 @@ export function toAccountDto(account: AccountRecord): MoneyAccountDto {
     }
 }
 
+// La base solo admite tipos editables en expense_categories (restricción CHECK).
+export function toCategoryDto(category: CategoryRecord): ExpenseCategoryDto {
+    return {
+        archived: category.archivedAt !== null,
+        color: category.color,
+        id: category.id,
+        kind: category.kind as CategoryKind,
+        name: category.name,
+        sortOrder: category.sortOrder,
+    }
+}
+
 export function toSpendDto(spend: SpendRecord): PocketSpendDto {
     return {
         amount: toNumber(spend.amount),
@@ -63,6 +78,7 @@ export function toEntryDto(entry: EntryRecord): MonthEntryDto {
         accountId: entry.accountId,
         amount: toNullableNumber(entry.amount),
         category: entry.category,
+        categoryId: entry.categoryId,
         concept: entry.concept,
         debtId: entry.debtId,
         dueDay: entry.dueDay,

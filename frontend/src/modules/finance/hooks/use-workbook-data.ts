@@ -3,10 +3,11 @@
 import { useMemo } from 'react'
 
 import { computeMonthSheet } from '../domain/month-sheet'
-import type { MonthSheet } from '../domain/types'
+import type { ExpenseCategory, MonthSheet } from '../domain/types'
 import { useWorkbookState } from '../store/workbook-context'
 
 const EMPTY_SHEETS: MonthSheet[] = []
+const EMPTY_CATEGORIES: ExpenseCategory[] = []
 
 export function useSettings() {
     return useWorkbookState((state) => state.workbook?.settings ?? null)
@@ -14,6 +15,17 @@ export function useSettings() {
 
 export function useAccounts() {
     return useWorkbookState((state) => state.workbook?.accounts ?? null)
+}
+
+export function useCategories() {
+    return useWorkbookState((state) => state.workbook?.categories ?? EMPTY_CATEGORIES)
+}
+
+// Índice por id para pintar filas sin buscar en la lista en cada una.
+export function useCategoryIndex() {
+    const categories = useCategories()
+
+    return useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories])
 }
 
 export function useDebts() {

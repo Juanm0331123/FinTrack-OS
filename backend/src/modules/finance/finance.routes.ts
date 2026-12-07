@@ -7,12 +7,14 @@ import { FinanceRepository } from './finance.repository.ts'
 import {
     copyPreviousSheetSchema,
     createAccountSchema,
+    createCategorySchema,
     createDebtSchema,
     createEntrySchema,
     createSheetSchema,
     createSpendSchema,
     idParamsSchema,
     updateAccountSchema,
+    updateCategorySchema,
     updateDebtSchema,
     updateEntrySchema,
     updateSettingsSchema,
@@ -36,6 +38,10 @@ router.patch('/settings', validate(updateSettingsSchema), financeController.upda
 router.post('/accounts', validate(createAccountSchema), financeController.createAccount)
 router.patch('/accounts/:id', validate(updateAccountSchema), financeController.updateAccount)
 router.delete('/accounts/:id', validate(idParamsSchema), financeController.deleteAccount)
+
+router.post('/categories', validate(createCategorySchema), financeController.createCategory)
+router.patch('/categories/:id', validate(updateCategorySchema), financeController.updateCategory)
+router.delete('/categories/:id', validate(idParamsSchema), financeController.deleteCategory)
 
 router.post('/sheets', validate(createSheetSchema), financeController.createSheet)
 router.patch('/sheets/:yearMonth', validate(updateSheetSchema), financeController.updateSheet)
