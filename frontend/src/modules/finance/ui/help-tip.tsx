@@ -8,7 +8,7 @@ import { HELP_TEXTS, type HelpTopic } from '../lib/help-texts'
 
 // Ayuda «?» que se abre al tocar o hacer clic (un tooltip de hover no existe en celular). Va junto
 // a la etiqueta, nunca dentro de un <label>, para no cambiar el nombre accesible del campo. El
-// área táctil llega a 44 px con un pseudoelemento sin mover el diseño.
+// área táctil llega a 44 px con ::after (la convención que mide el arnés) sin mover el diseño.
 export function HelpTip({ className, topic }: { className?: string; topic: HelpTopic }) {
     const help = HELP_TEXTS[topic]
 
@@ -19,7 +19,7 @@ export function HelpTip({ className, topic }: { className?: string; topic: HelpT
                     type="button"
                     aria-label={`Qué es ${help.title.toLocaleLowerCase('es-CO')}`}
                     className={cn(
-                        'relative inline-flex size-5 flex-none cursor-pointer items-center justify-center rounded-full align-middle text-ft-ink-3 transition-colors duration-150 focus-ring hover:text-ft-ink before:absolute before:-inset-3 before:content-[""] data-[state=open]:text-ft-primary',
+                        'relative inline-flex size-5 flex-none cursor-pointer items-center justify-center rounded-full align-middle text-ft-ink-3 transition-colors duration-150 focus-ring hover:text-ft-ink after:absolute after:-inset-3 after:content-[""] data-[state=open]:text-ft-primary',
                         className,
                     )}
                 >
