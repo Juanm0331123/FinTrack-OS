@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { withTransaction, type TransactionClient } from '../../config/prisma.ts'
-import { accountNameKey, lockUserFinance } from './finance.repository.ts'
+import { accountNameKey, categoryIdForKind, lockUserFinance } from './finance.repository.ts'
 import { FINANCE_LIMITS } from './finance.service.ts'
-import { DEBT_STRATEGIES, ENTRY_CATEGORIES, INCOME_MODES, LEFTOVER_DESTINATIONS, PAY_FREQUENCIES } from './finance.types.ts'
+import { CATEGORY_KINDS, DEBT_STRATEGIES, ENTRY_CATEGORIES, INCOME_MODES, LEFTOVER_DESTINATIONS, PAY_FREQUENCIES } from './finance.types.ts'
 import { roundHalfUpToCents } from './money.ts'
 
 // Importación de un libro completo (scripts/import-workbook.ts). Todo el archivo se valida antes
@@ -301,6 +301,12 @@ export function applyWorkbookImport(userId: string, workbook: WorkbookFile, opti
             await transaction.monthSheet.deleteMany({ where: { userId, yearMonth: { in: plan.sheetsToReplace } } })
         }
 
+        const categoryIds = new Map<string, string | null>()
+
+        for (const kind of CATEGORY_KINDS) {
+            categoryIds.set(kind, await categoryIdForKind(transaction, userId, kind))
+        }
+
         for (const { entries, ...sheet } of workbook.sheets) {
             const created = await transaction.monthSheet.create({ data: { ...sheet, userId }, select: { id: true } })
 
@@ -309,6 +315,7 @@ export function applyWorkbookImport(userId: string, workbook: WorkbookFile, opti
                     accountId: entry.account ? accountIds.get(accountNameKey(entry.account))! : null,
                     amount: entry.amount,
                     category: entry.category,
+                    categoryId: categoryIds.get(entry.category) ?? null,
                     concept: entry.concept,
                     debtId: entry.debtKey ? debtIds.get(entry.debtKey)! : null,
                     dueDay: entry.dueDay,

@@ -52,6 +52,16 @@ enum EntryCategory {
   OTHER
 }
 
+// Colores que la persona elige para sus categorías. Verde, ámbar y magenta quedan reservados
+// para Ahorro, Bolsillo y Deuda.
+enum CategoryColor {
+  VIOLET
+  SKY
+  SLATE
+  TEAL
+  INDIGO
+}
+
 enum LeftoverDestination {
   AVAILABLE
   SAVINGS
@@ -98,6 +108,7 @@ model User {
   authSessions          AuthSession[]
   authTokens            AuthToken[]
   debts                 Debt[]
+  expenseCategories     ExpenseCategory[]
   financeOperations     FinanceOperation[]
   financeSettings       FinanceSettings?
   moneyAccounts         MoneyAccount[]
@@ -221,6 +232,29 @@ model MoneyAccount {
   @@map("money_accounts")
 }
 
+// Categorías propias de gasto. `kind` es el comportamiento en los cálculos (FIXED, SUBSCRIPTION u
+// OTHER): Ahorro, Bolsillo y Deuda no son editables y nunca tienen fila aquí.
+model ExpenseCategory {
+  id         String        @id @default(uuid()) @db.Uuid
+  userId     String        @map("user_id") @db.Uuid
+  name       String        @db.VarChar(40)
+  nameKey    String        @map("name_key") @db.VarChar(40)
+  kind       EntryCategory
+  color      CategoryColor
+  sortOrder  Int           @default(0) @map("sort_order")
+  archivedAt DateTime?     @map("archived_at")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+  entries    MonthEntry[]
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([id, userId])
+  @@unique([id, userId, kind])
+  @@unique([userId, nameKey])
+  @@index([userId])
+  @@map("expense_categories")
+}
+
 model MonthSheet {
   id                  String              @id @default(uuid()) @db.Uuid
   userId              String              @map("user_id") @db.Uuid
@@ -249,32 +283,36 @@ model MonthSheet {
 }
 
 model MonthEntry {
-  id        String        @id @default(uuid()) @db.Uuid
-  sheetId   String        @map("sheet_id") @db.Uuid
-  userId    String        @map("user_id") @db.Uuid
-  accountId String?       @map("account_id") @db.Uuid
-  debtId    String?       @map("debt_id") @db.Uuid
-  concept   String        @db.VarChar(120)
-  amount    Decimal?      @db.Decimal(14, 2)
-  category  EntryCategory @default(OTHER)
-  dueDay    Int?          @map("due_day") @db.SmallInt
-  note      String?       @db.VarChar(200)
-  isPaid    Boolean       @default(false) @map("is_paid")
-  sortOrder Int           @default(0) @map("sort_order")
-  createdAt DateTime      @default(now()) @map("created_at")
-  updatedAt DateTime      @updatedAt @map("updated_at")
-  account   MoneyAccount? @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction)
-  debt      Debt?         @relation("EntryDebt", fields: [debtId], references: [id], onDelete: SetNull)
-  debtOwner Debt?         @relation("EntryDebtOwner", fields: [debtId, userId], references: [id, userId], onDelete: NoAction, map: "month_entries_debt_owner_fkey")
-  sheet     MonthSheet    @relation(fields: [sheetId, userId], references: [id, userId], onDelete: Cascade)
-  spends    PocketSpend[]
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id              String           @id @default(uuid()) @db.Uuid
+  sheetId         String           @map("sheet_id") @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  accountId       String?          @map("account_id") @db.Uuid
+  debtId          String?          @map("debt_id") @db.Uuid
+  concept         String           @db.VarChar(120)
+  amount          Decimal?         @db.Decimal(14, 2)
+  category        EntryCategory    @default(OTHER)
+  categoryId      String?          @map("category_id") @db.Uuid
+  dueDay          Int?             @map("due_day") @db.SmallInt
+  note            String?          @db.VarChar(200)
+  isPaid          Boolean          @default(false) @map("is_paid")
+  sortOrder       Int              @default(0) @map("sort_order")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  account         MoneyAccount?    @relation(fields: [accountId, userId], references: [id, userId], onDelete: NoAction)
+  debt            Debt?            @relation("EntryDebt", fields: [debtId], references: [id], onDelete: SetNull)
+  // La fila hereda el tipo de su categoría: cambiar el tipo actualiza las filas en cascada.
+  expenseCategory ExpenseCategory? @relation(fields: [categoryId, userId, category], references: [id, userId, kind], onDelete: NoAction, onUpdate: Cascade)
+  debtOwner       Debt?            @relation("EntryDebtOwner", fields: [debtId, userId], references: [id, userId], onDelete: NoAction, map: "month_entries_debt_owner_fkey")
+  sheet           MonthSheet       @relation(fields: [sheetId, userId], references: [id, userId], onDelete: Cascade)
+  spends          PocketSpend[]
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([id, userId])
   @@index([sheetId, sortOrder])
   @@index([userId])
   @@index([accountId])
   @@index([debtId])
+  @@index([categoryId])
   @@map("month_entries")
 }
 

@@ -1,7 +1,7 @@
 import { FinanceOperationKind, Prisma } from '@prisma/client'
 import { isForeignKeyViolation, isUniqueViolation } from '../../config/database-errors.ts'
 import { prisma, withTransaction, type TransactionClient } from '../../config/prisma.ts'
-import type { DebtStrategy, DecimalLike } from './finance.types.ts'
+import type { CategoryColor, CategoryKind, DebtStrategy, DecimalLike } from './finance.types.ts'
 import type { CopiedEntry, CopiedIncome, CopyableIncome, IncomeProfile } from './sheet-copy.ts'
 
 // Solo los campos que expone la API (sin userId ni marcas de tiempo).
@@ -16,6 +16,7 @@ const entrySelect = {
     accountId: true,
     amount: true,
     category: true,
+    categoryId: true,
     concept: true,
     debtId: true,
     dueDay: true,
@@ -50,6 +51,15 @@ const sheetSelect = {
 
 const accountSelect = { archivedAt: true, id: true, name: true, sortOrder: true } satisfies Prisma.MoneyAccountSelect
 
+const categorySelect = {
+    archivedAt: true,
+    color: true,
+    id: true,
+    kind: true,
+    name: true,
+    sortOrder: true,
+} satisfies Prisma.ExpenseCategorySelect
+
 const settingsSelect = {
     benefitsRate: true,
     cushionAmount: true,
@@ -82,6 +92,48 @@ export const DEFAULT_ACCOUNT_NAME = 'Efectivo'
 
 export function accountNameKey(name: string) {
     return name.trim().normalize('NFC').toLowerCase()
+}
+
+// Las mismas tres categorías que la migración crea a las cuentas existentes.
+export const DEFAULT_CATEGORIES: ReadonlyArray<{ color: CategoryColor; kind: CategoryKind; name: string }> = [
+    { color: 'SKY', kind: 'FIXED', name: 'Fijo' },
+    { color: 'VIOLET', kind: 'SUBSCRIPTION', name: 'Suscripción' },
+    { color: 'SLATE', kind: 'OTHER', name: 'Otro' },
+]
+
+// Idempotente frente a lecturas simultáneas: la unicidad (usuario, nombre) descarta duplicados.
+export async function ensureDefaultCategories(client: TransactionClient, userId: string) {
+    if ((await client.expenseCategory.count({ where: { userId } })) > 0) {
+        return
+    }
+
+    await client.expenseCategory.createMany({
+        data: DEFAULT_CATEGORIES.map((category, index) => ({
+            ...category,
+            nameKey: accountNameKey(category.name),
+            sortOrder: index,
+            userId,
+        })),
+        skipDuplicates: true,
+    })
+}
+
+// Categoría para una fila que solo trae el tipo (clientes anteriores, importación): la primera
+// activa de ese tipo y, si todas están archivadas, la primera archivada. Sin ninguna, null.
+export async function categoryIdForKind(client: TransactionClient, userId: string, kind: CategoryKind) {
+    await ensureDefaultCategories(client, userId)
+
+    const category = await client.expenseCategory.findFirst({
+        orderBy: [{ archivedAt: { nulls: 'first', sort: 'asc' } }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true },
+        where: { kind, userId },
+    })
+
+    return category?.id ?? null
+}
+
+function countActiveCategories(client: TransactionClient, userId: string) {
+    return client.expenseCategory.count({ where: { archivedAt: null, userId } })
 }
 
 type SheetRecord = Prisma.MonthSheetGetPayload<{ select: typeof sheetSelect }>
@@ -132,6 +184,8 @@ export class FinanceRepository {
     // simultáneas no compiten por la misma fila ni fallan con violaciones de unicidad.
     async ensureFinanceDefaults(userId: string) {
         await prisma.financeSettings.createMany({ data: [{ userId }], skipDuplicates: true })
+
+        await ensureDefaultCategories(prisma, userId)
 
         if ((await prisma.moneyAccount.count({ where: { userId } })) === 0) {
             await prisma.moneyAccount.createMany({
@@ -241,6 +295,134 @@ export class FinanceRepository {
         return { account: archived, result: 'archived' as const }
     }
 
+    listCategories(userId: string) {
+        return prisma.expenseCategory.findMany({
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+            select: categorySelect,
+            where: { userId },
+        })
+    }
+
+    findCategory(userId: string, id: string) {
+        return prisma.expenseCategory.findUnique({ select: categorySelect, where: { id_userId: { id, userId } } })
+    }
+
+    // Lectura sin filtrar por usuario, solo para resolver idempotencia en el servicio.
+    findCategoryForReplay(id: string) {
+        return prisma.expenseCategory.findUnique({ select: { ...categorySelect, nameKey: true, userId: true }, where: { id } })
+    }
+
+    categoryIdForKind(userId: string, kind: CategoryKind) {
+        return categoryIdForKind(prisma, userId, kind)
+    }
+
+    // Mismo orden de decisiones que las cuentas: id ya usado, nombre, cuota y orden, bajo el
+    // bloqueo del usuario.
+    createCategory(data: { color: CategoryColor; id?: string; kind: CategoryKind; name: string; userId: string }, limit: number) {
+        return withTransaction(async (transaction) => {
+            await lockUserFinance(transaction, data.userId)
+
+            if (data.id && (await transaction.expenseCategory.findUnique({ select: { id: true }, where: { id: data.id } }))) {
+                return { status: 'id-taken' as const }
+            }
+
+            await ensureDefaultCategories(transaction, data.userId)
+
+            const nameKey = accountNameKey(data.name)
+
+            if (await transaction.expenseCategory.findUnique({ select: { id: true }, where: { userId_nameKey: { nameKey, userId: data.userId } } })) {
+                return { status: 'name-taken' as const }
+            }
+
+            if ((await transaction.expenseCategory.count({ where: { userId: data.userId } })) >= limit) {
+                return { status: 'limit-reached' as const }
+            }
+
+            const last = await transaction.expenseCategory.aggregate({ _max: { sortOrder: true }, where: { userId: data.userId } })
+            const category = await transaction.expenseCategory.create({
+                data: { ...data, nameKey, sortOrder: (last._max.sortOrder ?? -1) + 1 },
+                select: categorySelect,
+            })
+
+            return { category, status: 'created' as const }
+        })
+    }
+
+    // Archivar se decide bajo el bloqueo del usuario: nunca quedan cero categorías activas. Cambiar
+    // el tipo actualiza las filas por la llave compuesta (ON UPDATE CASCADE).
+    updateCategory(
+        userId: string,
+        id: string,
+        data: { archived?: boolean; color?: CategoryColor; kind?: CategoryKind; name?: string; sortOrder?: number },
+    ) {
+        return withTransaction(async (transaction) => {
+            await lockUserFinance(transaction, userId)
+
+            const current = await transaction.expenseCategory.findUnique({ select: categorySelect, where: { id_userId: { id, userId } } })
+
+            if (!current) {
+                return { status: 'missing' as const }
+            }
+
+            if (data.archived && !current.archivedAt && (await countActiveCategories(transaction, userId)) <= 1) {
+                return { status: 'last-category' as const }
+            }
+
+            const { archived, ...fields } = data
+            const category = await transaction.expenseCategory.update({
+                data: {
+                    ...fields,
+                    ...(fields.name ? { nameKey: accountNameKey(fields.name) } : {}),
+                    ...(archived === undefined ? {} : { archivedAt: archived ? (current.archivedAt ?? new Date()) : null }),
+                },
+                select: categorySelect,
+                where: { id_userId: { id, userId } },
+            })
+
+            return { category, status: 'updated' as const }
+        })
+    }
+
+    // Sin filas se borra; con filas se archiva. La base rechaza borrar una categoría referenciada
+    // (FK sin acción), así que una fila creada entretanto la convierte en archivo, no en pérdida.
+    async deleteOrArchiveCategory(userId: string, id: string) {
+        const guard = await withTransaction(async (transaction) => {
+            await lockUserFinance(transaction, userId)
+
+            const current = await transaction.expenseCategory.findUnique({ select: categorySelect, where: { id_userId: { id, userId } } })
+
+            if (!current) {
+                return { status: 'missing' as const }
+            }
+
+            if (!current.archivedAt && (await countActiveCategories(transaction, userId)) <= 1) {
+                return { status: 'last-category' as const }
+            }
+
+            if (await transaction.monthEntry.findFirst({ select: { id: true }, where: { categoryId: id, userId } })) {
+                return { status: 'in-use' as const }
+            }
+
+            await transaction.expenseCategory.delete({ where: { id_userId: { id, userId } } })
+
+            return { status: 'deleted' as const }
+        }).catch((error: unknown) => {
+            if (isForeignKeyViolation(error)) {
+                return { status: 'in-use' as const }
+            }
+
+            throw error
+        })
+
+        if (guard.status !== 'in-use') {
+            return guard
+        }
+
+        const outcome = await this.updateCategory(userId, id, { archived: true })
+
+        return outcome.status === 'updated' ? { category: outcome.category, status: 'archived' as const } : outcome
+    }
+
     listSheets(userId: string, period: { from?: string; to?: string }) {
         return prisma.monthSheet.findMany({
             orderBy: { yearMonth: 'asc' },
@@ -276,6 +458,7 @@ export class FinanceRepository {
                         accountId: true,
                         amount: true,
                         category: true,
+                        categoryId: true,
                         concept: true,
                         debtId: true,
                         dueDay: true,
@@ -487,7 +670,7 @@ export class FinanceRepository {
 
     findEntryRef(userId: string, id: string) {
         return prisma.monthEntry.findUnique({
-            select: { category: true, id: true, sheet: { select: { yearMonth: true } }, sheetId: true },
+            select: { category: true, categoryId: true, id: true, sheet: { select: { yearMonth: true } }, sheetId: true },
             where: { id_userId: { id, userId } },
         })
     }

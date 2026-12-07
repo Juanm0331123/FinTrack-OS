@@ -4,11 +4,13 @@ import { ApiResponse } from '../../utils/api-response.ts'
 import type {
     CopyPreviousSheetInput,
     CreateAccountInput,
+    CreateCategoryInput,
     CreateDebtInput,
     CreateEntryInput,
     CreateSheetInput,
     CreateSpendInput,
     UpdateAccountInput,
+    UpdateCategoryInput,
     UpdateDebtInput,
     UpdateEntryInput,
     UpdateSettingsInput,
@@ -55,6 +57,22 @@ export class FinanceController {
         )
 
         return res.status(200).json(ApiResponse.success(settings))
+    }
+
+    createCategory = async (req: Request, res: Response) => {
+        return sendCreated(res, await this.financeService.createCategory(getUserId(req), req.body as CreateCategoryInput))
+    }
+
+    updateCategory = async (req: Request, res: Response) => {
+        const category = await this.financeService.updateCategory(getUserId(req), getParam(req, 'id'), req.body as UpdateCategoryInput)
+
+        return res.status(200).json(ApiResponse.success(category))
+    }
+
+    deleteCategory = async (req: Request, res: Response) => {
+        const result = await this.financeService.deleteCategory(getUserId(req), getParam(req, 'id'))
+
+        return res.status(200).json(ApiResponse.success(result))
     }
 
     createAccount = async (req: Request, res: Response) => {

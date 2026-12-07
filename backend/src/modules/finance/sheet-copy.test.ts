@@ -9,6 +9,7 @@ function entry(overrides: Partial<CopyableEntry>): CopyableEntry {
         accountId: 'account-1',
         amount: 1000,
         category: 'FIXED',
+        categoryId: 'category-1',
         concept: 'Concepto',
         debtId: null,
         dueDay: null,

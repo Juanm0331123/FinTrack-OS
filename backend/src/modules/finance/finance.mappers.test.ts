@@ -84,6 +84,7 @@ describe('toEntryDto', () => {
             accountId: null,
             amount: '450000',
             category: 'POCKET',
+            categoryId: null,
             concept: 'Mercado',
             debtId: null,
             dueDay: null,

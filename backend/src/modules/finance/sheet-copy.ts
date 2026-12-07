@@ -5,6 +5,7 @@ export type CopyableEntry = {
     accountId: string | null
     amount: DecimalLike | null
     category: EntryCategory
+    categoryId: string | null
     concept: string
     debtId: string | null
     dueDay: number | null
@@ -30,6 +31,7 @@ export type CopiedEntry = {
     accountId: string | null
     amount: number | null
     category: EntryCategory
+    categoryId: string | null
     concept: string
     debtId: string | null
     dueDay: number | null
@@ -50,6 +52,7 @@ export function buildCopiedEntries(
             accountId: entry.accountId,
             amount: toNullableNumber(entry.amount),
             category: entry.category,
+            categoryId: entry.categoryId,
             concept: entry.concept,
             debtId: entry.debtId,
             dueDay: entry.dueDay,
