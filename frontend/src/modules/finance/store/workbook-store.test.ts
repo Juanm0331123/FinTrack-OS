@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { FinanceApiError, type FinanceApi } from '../api/finance-api'
-import { accounts, debt, entry, sampleSheet, settings } from '../domain/test-fixtures'
+import { FinanceApiError, type FinanceApi, type NewCategoryInput } from '../api/finance-api'
+import { accounts, categories, debt, entry, sampleSheet, settings } from '../domain/test-fixtures'
 import type { MonthSheet, PocketSpend, Workbook } from '../domain/types'
 import { createWorkbookStore } from './workbook-store'
 
 function workbook(): Workbook {
     return {
         accounts,
+        categories,
         debts: [debt({ id: 'card', name: 'Tarjeta' })],
         settings,
         sheets: [sampleSheet()],
@@ -110,6 +111,81 @@ describe('createWorkbookStore', () => {
 
         expect(api.updateEntry).toHaveBeenCalledTimes(1)
         expect(api.updateEntry).toHaveBeenCalledWith(first.id, { amount: 31_000, isPaid: false })
+    })
+
+    it('gives a new expense row the first category of its type and lets the server derive the type', async () => {
+        const api = fakeApi()
+        const store = createWorkbookStore(api)
+
+        await store.actions.load()
+
+        const id = store.actions.addEntry('2026-03', { amount: 70_000, category: 'FIXED', concept: 'Internet' })
+
+        expect(store.getState().workbook!.sheets[0].entries.at(-1)).toMatchObject({ category: 'FIXED', categoryId: 'cat-fixed', id })
+        await vi.runAllTimersAsync()
+
+        const [, payload] = vi.mocked(api.createEntry).mock.calls.at(-1)!
+
+        expect(payload).toMatchObject({ categoryId: 'cat-fixed', concept: 'Internet', id })
+        expect(payload).not.toHaveProperty('category')
+    })
+
+    it('moves a row to another category sending only the category, and to a fixed type clearing it', async () => {
+        const api = fakeApi()
+        const store = createWorkbookStore(api)
+
+        await store.actions.load()
+
+        const [first, second] = store.getState().workbook!.sheets[0].entries
+
+        store.actions.updateEntry('2026-03', first.id, { category: 'SUBSCRIPTION', categoryId: 'cat-subscription' })
+        store.actions.updateEntry('2026-03', second.id, { category: 'POCKET', categoryId: null })
+        await vi.advanceTimersByTimeAsync(600)
+
+        expect(store.getState().workbook!.sheets[0].entries[0]).toMatchObject({ category: 'SUBSCRIPTION', categoryId: 'cat-subscription' })
+        expect(api.updateEntry).toHaveBeenCalledWith(first.id, { categoryId: 'cat-subscription' })
+        expect(api.updateEntry).toHaveBeenCalledWith(second.id, { category: 'POCKET', categoryId: null })
+    })
+
+    it('changes a category’s type on its rows right away, so the year summary updates without reloading', async () => {
+        const api = fakeApi({ updateCategory: vi.fn(async (id: string, input: object) => ({ ...categories[2], ...input, id })) })
+        const sheet = sampleSheet({
+            entries: [entry('Apps', 20_000, 'OTHER', { categoryId: 'cat-other' }), entry('Arriendo', 900_000, 'FIXED', { categoryId: 'cat-fixed' })],
+        })
+        const store = createWorkbookStore(fakeApi({ ...api, getWorkbook: vi.fn(async () => ({ ...workbook(), sheets: [sheet] })) }))
+
+        await store.actions.load()
+        store.actions.updateCategory('cat-other', { kind: 'SUBSCRIPTION', name: 'Apps y juegos' })
+
+        const state = store.getState().workbook!
+
+        expect(state.categories.find((item) => item.id === 'cat-other')).toMatchObject({ kind: 'SUBSCRIPTION', name: 'Apps y juegos' })
+        expect(state.sheets[0].entries.map((item) => item.category)).toEqual(['SUBSCRIPTION', 'FIXED'])
+        await vi.advanceTimersByTimeAsync(600)
+        expect(api.updateCategory).toHaveBeenCalledWith('cat-other', { kind: 'SUBSCRIPTION', name: 'Apps y juegos' })
+    })
+
+    it('creates a category, restores an archived one with the same name and archives a used one when removed', async () => {
+        const archived = { archived: true, color: 'TEAL' as const, id: 'cat-old', kind: 'FIXED' as const, name: 'Mascotas', sortOrder: 3 }
+        const api = fakeApi({
+            createCategory: vi.fn(async (input: NewCategoryInput & { id: string }) => ({ ...input, archived: false, sortOrder: 4 })),
+            deleteCategory: vi.fn(async () => ({ category: { ...categories[0], archived: true }, result: 'archived' as const })),
+            getWorkbook: vi.fn(async () => ({ ...workbook(), categories: [...categories, archived] })),
+            updateCategory: vi.fn(async () => ({ ...archived, archived: false })),
+        })
+        const store = createWorkbookStore(api)
+
+        await store.actions.load()
+
+        const created = await store.actions.createCategory({ color: 'INDIGO', kind: 'SUBSCRIPTION', name: '  Streaming ' })
+        const restored = await store.actions.createCategory({ color: 'TEAL', kind: 'FIXED', name: 'MASCOTAS' })
+
+        expect(created).toMatchObject({ color: 'INDIGO', kind: 'SUBSCRIPTION', name: 'Streaming' })
+        expect(restored).toMatchObject({ archived: false, id: 'cat-old' })
+        expect(api.createCategory).toHaveBeenCalledTimes(1)
+
+        await expect(store.actions.removeCategory('cat-fixed')).resolves.toBe('archived')
+        expect(store.getState().workbook!.categories.find((item) => item.id === 'cat-fixed')?.archived).toBe(true)
     })
 
     it('adds an entry with a client id at the end of the sheet and posts it', async () => {

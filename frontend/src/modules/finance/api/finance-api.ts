@@ -10,6 +10,9 @@ import type {
     IncomeMode,
     LeftoverDestination,
     MoneyAccount,
+    CategoryColor,
+    CategoryKind,
+    ExpenseCategory,
     MonthEntry,
     MonthSheet,
     MonthSheetFields,
@@ -72,6 +75,7 @@ export type EntryInput = {
     accountId?: string | null
     amount?: number | null
     category?: EntryCategory
+    categoryId?: string | null
     concept?: string
     debtId?: string | null
     dueDay?: number | null
@@ -100,6 +104,14 @@ export type SpendInput = Partial<Omit<PocketSpend, 'id'>>
 export type DebtInput = Partial<Omit<Debt, 'id'>>
 
 export type AccountInput = Partial<{ archived: boolean; name: string; sortOrder: number }>
+
+export type NewCategoryInput = { color: CategoryColor; kind: CategoryKind; name: string }
+
+export type CategoryInput = Partial<NewCategoryInput & { archived: boolean; sortOrder: number }>
+
+export type DeleteCategoryResult =
+    | { category: ExpenseCategory; result: 'archived' }
+    | { id: string; result: 'deleted' }
 
 export type DeleteAccountResult =
     | { account: MoneyAccount; result: 'archived' }
@@ -208,6 +220,8 @@ export function createFinanceApi(deps: FinanceApiDeps) {
             request<MonthSheet>(`/sheets/${yearMonth}/copy-previous`, { body: { operationId }, method: 'POST' }),
         createAccount: (input: { id: string; name: string }) =>
             request<MoneyAccount>('/accounts', { body: input, method: 'POST' }),
+        createCategory: (input: NewCategoryInput & { id: string }) =>
+            request<ExpenseCategory>('/categories', { body: input, method: 'POST' }),
         createDebt: (input: DebtInput & { id: string; name: string }) =>
             request<Debt>('/debts', { body: input, method: 'POST' }),
         createEntry: (yearMonth: string, input: EntryInput & { concept: string; id: string }) =>
@@ -218,6 +232,8 @@ export function createFinanceApi(deps: FinanceApiDeps) {
             request<PocketSpend>(`/entries/${entryId}/spends`, { body: input, method: 'POST' }),
         deleteAccount: (id: string) =>
             request<DeleteAccountResult>(`/accounts/${id}`, { method: 'DELETE' }),
+        deleteCategory: (id: string) =>
+            request<DeleteCategoryResult>(`/categories/${id}`, { method: 'DELETE' }),
         deleteDebt: (id: string) => request<{ deleted: true }>(`/debts/${id}`, { method: 'DELETE' }),
         deleteEntry: (id: string) => request<{ deleted: true }>(`/entries/${id}`, { method: 'DELETE' }),
         deleteSheet: (yearMonth: string) =>
@@ -226,6 +242,8 @@ export function createFinanceApi(deps: FinanceApiDeps) {
         getWorkbook: (signal?: AbortSignal) => request<Workbook>('/workbook', { signal }),
         updateAccount: (id: string, input: AccountInput) =>
             request<MoneyAccount>(`/accounts/${id}`, { body: input, method: 'PATCH' }),
+        updateCategory: (id: string, input: CategoryInput) =>
+            request<ExpenseCategory>(`/categories/${id}`, { body: input, method: 'PATCH' }),
         updateDebt: (id: string, input: DebtInput) =>
             request<Debt>(`/debts/${id}`, { body: input, method: 'PATCH' }),
         updateEntry: (id: string, input: EntryInput) =>
