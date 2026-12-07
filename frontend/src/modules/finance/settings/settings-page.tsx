@@ -6,16 +6,16 @@ import { useMemo, useState } from 'react'
 import { useResolvedAuthSession } from '@/modules/auth/auth-session'
 
 import { STRATEGY_HINTS, STRATEGY_OPTIONS } from '../debts/debt-strategy'
-import { CATEGORY_DESCRIPTIONS, CATEGORY_ORDER } from '../domain/categories'
 import type { MoneyAccount } from '../domain/types'
 import { useAccounts, useSettings } from '../hooks/use-workbook-data'
 import { useWorkbookActions } from '../store/workbook-context'
 import { FtButton } from '../ui/button'
-import { CategoryPill } from '../ui/category-pill'
 import { Field, FieldError, inputClassName, MoneyInput, PercentInput, Segmented, Switch } from '../ui/fields'
+import { HelpTip } from '../ui/help-tip'
 import { PageHeader } from '../ui/layout-parts'
 import { Panel, PanelHeader } from '../ui/panel'
 import { AccountSecurityPanel } from './account-security-panel'
+import { CategoriesPanel } from './categories-panel'
 
 function messageOf(error: unknown) {
     return error instanceof Error ? error.message : 'No pudimos guardar el cambio.'
@@ -175,6 +175,7 @@ export function SettingsPage() {
                             <Field
                                 label="Colchón mínimo en disponible"
                                 htmlFor="settings-cushion"
+                                help="cushion"
                                 hint="La meta del mes se cumple cuando el disponible llega a este valor."
                             >
                                 <MoneyInput
@@ -201,7 +202,10 @@ export function SettingsPage() {
                         <PanelHeader id="debt-settings" title="Plan de deudas" />
                         <div className="px-4 pb-5 sm:px-[18px]">
                             <div className="mb-4 flex flex-col gap-1.5">
-                                <span className="text-[13px] font-medium text-ft-ink-2">Estrategia de prioridad</span>
+                                <span className="flex items-center gap-1.5 text-[13px] font-medium text-ft-ink-2">
+                                    Estrategia de prioridad
+                                    <HelpTip topic="strategy" />
+                                </span>
                                 <Segmented
                                     label="Estrategia de prioridad"
                                     options={STRATEGY_OPTIONS}
@@ -222,20 +226,7 @@ export function SettingsPage() {
                             </p>
                         </div>
                     </Panel>
-                    <Panel aria-labelledby="category-settings">
-                        <PanelHeader id="category-settings" title="Categorías" aside="Iguales en todos los meses" />
-                        <ul className="px-4 pb-3 sm:px-[18px]">
-                            {CATEGORY_ORDER.map((category) => (
-                                <li
-                                    key={category}
-                                    className="grid grid-cols-1 gap-1.5 border-b border-ft-line-soft py-3 last:border-b-0 sm:grid-cols-[112px_minmax(0,1fr)] sm:items-start sm:gap-4"
-                                >
-                                    <CategoryPill category={category} className="justify-self-start" />
-                                    <p className="text-[13px] leading-5 text-ft-ink-2">{CATEGORY_DESCRIPTIONS[category]}</p>
-                                </li>
-                            ))}
-                        </ul>
-                    </Panel>
+                    <CategoriesPanel />
                 </div>
 
                 <div className="flex flex-col gap-[18px]">

@@ -4,6 +4,8 @@ import { cn } from '@/shared/lib/utils'
 import type { MonthSheetSummary } from '../domain/month-sheet'
 import type { PayPeriod } from '../domain/pay-periods'
 import { formatMoney } from '../lib/format'
+import type { HelpTopic } from '../lib/help-texts'
+import { HelpTip } from '../ui/help-tip'
 import { Meter } from '../ui/layout-parts'
 
 function Kpi({
@@ -11,6 +13,7 @@ function Kpi({
     captionTone,
     children,
     className,
+    help,
     label,
     value,
     valueTone,
@@ -19,13 +22,17 @@ function Kpi({
     captionTone?: 'neg' | 'pos'
     children?: ReactNode
     className?: string
+    help?: HelpTopic
     label: string
     value: string
     valueTone?: 'neg'
 }) {
     return (
         <div className={cn('min-w-0 bg-ft-card px-4 py-4 sm:px-[18px]', className)}>
-            <dt className="text-[13px] font-medium text-ft-ink-3">{label}</dt>
+            <dt className="flex items-center gap-1.5 text-[13px] font-medium text-ft-ink-3">
+                {label}
+                {help ? <HelpTip topic={help} /> : null}
+            </dt>
             {/* El monto se muestra íntegro: con cifras grandes o texto ampliado envuelve en vez de cortarse. */}
             <dd
                 className={cn(
@@ -75,6 +82,7 @@ export function KpiCard({
             <dl className="grid grid-cols-2 gap-px bg-ft-line-soft lg:grid-cols-5">
                 <Kpi
                     label="Ingreso neto"
+                    help="netIncome"
                     value={formatMoney(summary.netIncome)}
                     caption={
                         isNetMode
@@ -86,11 +94,13 @@ export function KpiCard({
                 />
                 <Kpi
                     label="Total gastos"
+                    help="totalExpenses"
                     value={formatMoney(summary.totalExpenses)}
                     caption={`${summary.entryCount} ${summary.entryCount === 1 ? 'movimiento' : 'movimientos'}`}
                 />
                 <Kpi
                     label="Disponible"
+                    help="available"
                     value={formatMoney(summary.available)}
                     valueTone={summary.isOverspent ? 'neg' : undefined}
                     caption={
@@ -109,6 +119,7 @@ export function KpiCard({
                 </Kpi>
                 <Kpi
                     label="Excedente sobre colchón"
+                    help="surplus"
                     value={formatMoney(summary.surplus)}
                     caption={`Colchón ${formatMoney(summary.cushion)}`}
                     captionTone={summary.meetsCushion ? 'pos' : undefined}
@@ -116,6 +127,7 @@ export function KpiCard({
                 <Kpi
                     className="col-span-2 lg:col-span-1"
                     label="Ahorro del mes"
+                    help="monthSavings"
                     value={formatMoney(summary.savings)}
                     caption={`Acumulado ${formatMoney(accumulatedSavings)}`}
                 />
@@ -181,6 +193,7 @@ export function PayPeriodKpiCard({
                 />
                 <Kpi
                     label="Gastos de la quincena"
+                    help="biweeklyExpenses"
                     value={formatMoney(period.expenses)}
                     caption={
                         pocketShare > 0
@@ -190,6 +203,7 @@ export function PayPeriodKpiCard({
                 />
                 <Kpi
                     label="Te queda"
+                    help="biweeklyLeft"
                     value={formatMoney(period.remaining)}
                     valueTone={isShort ? 'neg' : undefined}
                     caption={remainingCaption(half, period.remaining)}
@@ -206,6 +220,7 @@ export function PayPeriodKpiCard({
                 ) : (
                     <Kpi
                         label="Excedente sobre colchón"
+                        help="surplus"
                         value={formatMoney(summary.surplus)}
                         caption={`Colchón ${formatMoney(summary.cushion)}`}
                         captionTone={summary.meetsCushion ? 'pos' : undefined}
@@ -214,6 +229,7 @@ export function PayPeriodKpiCard({
                 <Kpi
                     className="col-span-2 lg:col-span-1"
                     label="Ahorro del mes"
+                    help="monthSavings"
                     value={formatMoney(summary.savings)}
                     caption={`Acumulado ${formatMoney(accumulatedSavings)}`}
                 />

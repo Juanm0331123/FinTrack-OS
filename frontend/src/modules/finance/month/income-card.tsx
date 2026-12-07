@@ -143,6 +143,7 @@ export function IncomeCard({
                         <Field
                             className={FIELD_ROWS}
                             label={`Prestaciones${suffix}`}
+                            help="benefits"
                             htmlFor="income-benefits"
                             hint={
                                 benefitsEditable ? (
@@ -184,7 +185,7 @@ export function IncomeCard({
                                 </output>
                             )}
                         </Field>
-                        <Field className={FIELD_ROWS} label={`Aux. transporte${suffix}`} htmlFor="income-transport">
+                        <Field className={FIELD_ROWS} label={`Aux. transporte${suffix}`} htmlFor="income-transport" help="transportAllowance">
                             <MoneyInput
                                 id="income-transport"
                                 value={shown(sheet.transportAllowance)}
@@ -202,6 +203,7 @@ export function IncomeCard({
                         <Field
                             className={FIELD_ROWS}
                             label={`Salario con incapacidad${suffix}`}
+                            help="disabilityIncome"
                             htmlFor="income-disability"
                             hint={income.usesDisabilityIncome ? 'Reemplaza el neto de este mes.' : undefined}
                         >
@@ -218,6 +220,7 @@ export function IncomeCard({
                 <Field
                     className={isNet ? `${FIELD_ROWS} sm:col-span-2` : FIELD_ROWS}
                     label="Sobrante mes anterior"
+                    help="previousLeftover"
                     htmlFor="income-leftover"
                     hint={
                         pocketLeftover && pocketLeftover.amount !== sheet.previousLeftover ? (

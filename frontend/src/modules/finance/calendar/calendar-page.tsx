@@ -7,24 +7,24 @@ import { useMemo, useState, type KeyboardEvent } from 'react'
 import { APP_ROUTES } from '@/shared/config/routes'
 import { cn } from '@/shared/lib/utils'
 import { buildCalendarWeeks, isEntryOverdue, moveCalendarDay, splitMonthHalves, upcomingEntries, type CalendarDay } from '../domain/calendar'
-import { CATEGORY_LABELS } from '../domain/categories'
+import { entryCategoryView, type CategoryView } from '../domain/categories'
 import { sumSpends, type DaySpend } from '../domain/pockets'
 import type { MoneyAccount, MonthEntry } from '../domain/types'
 import { isoDateFor, isYearMonth, longDayLabel, monthLabel, shiftYearMonth, shortDayLabel } from '../domain/year-month'
 import { useSelectedMonth } from '../hooks/use-selected-month'
 import { useToday } from '../hooks/use-today'
-import { useAccounts, useSheet } from '../hooks/use-workbook-data'
+import { useAccounts, useCategoryIndex, useSheet } from '../hooks/use-workbook-data'
 import { formatCompactMoney, formatMoney } from '../lib/format'
 import { useWorkbookActions } from '../store/workbook-context'
 import { FtButton } from '../ui/button'
-import { CATEGORY_STYLES } from '../ui/category-pill'
+import { TONE_STYLES } from '../ui/category-pill'
 import { EmptyState, PageHeader } from '../ui/layout-parts'
 import { PaidCheck } from '../ui/paid-check'
 import { Panel, PanelHeader } from '../ui/panel'
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
-function dayAriaLabel(day: CalendarDay) {
+function dayAriaLabel(day: CalendarDay, viewOf: (entry: MonthEntry) => CategoryView) {
     const parts = [longDayLabel(day.iso)]
 
     if (day.isToday) {
@@ -38,7 +38,7 @@ function dayAriaLabel(day: CalendarDay) {
     if (day.entries.length > 0) {
         parts.push(
             `${day.entries.length} ${day.entries.length === 1 ? 'pago' : 'pagos'}: ${day.entries
-                .map((entry) => `${entry.concept} (${CATEGORY_LABELS[entry.category]}${entry.isPaid ? ', pagado' : ''})`)
+                .map((entry) => `${entry.concept} (${viewOf(entry).label}${entry.isPaid ? ', pagado' : ''})`)
                 .join(', ')}`,
         )
     }
@@ -68,12 +68,14 @@ function SpendLine({ item }: { item: DaySpend }) {
 
 function EntryLine({
     accountName,
+    categoryLabel,
     entry,
     late,
     onToggle,
     yearMonth,
 }: {
     accountName: string
+    categoryLabel: string
     entry: MonthEntry
     late: boolean
     onToggle: () => void
@@ -88,7 +90,7 @@ function EntryLine({
                 {/* Sin truncar: en la columna estrecha el nombre y el detalle pasan a otra línea. */}
                 <p className="font-semibold break-words text-ft-ink">{entry.concept}</p>
                 <p className={cn('text-[12.5px] break-words', late ? 'font-medium text-ft-neg' : 'text-ft-ink-3')}>
-                    {late ? `Vencido · día ${entry.dueDay}` : dayText} · {accountName} · {CATEGORY_LABELS[entry.category]}
+                    {late ? `Vencido · día ${entry.dueDay}` : dayText} · {accountName} · {categoryLabel}
                 </p>
             </div>
             <span className="font-semibold text-ft-ink tabular">
@@ -105,6 +107,8 @@ function CalendarView({ accounts, entries, today, yearMonth }: {
     yearMonth: string
 }) {
     const actions = useWorkbookActions()
+    const categoryIndex = useCategoryIndex()
+    const viewOf = (entry: MonthEntry) => entryCategoryView(entry, categoryIndex)
     const [selectedIso, setSelectedIso] = useState(() =>
         today.startsWith(yearMonth) ? today : isoDateFor(yearMonth, 1),
     )
@@ -158,7 +162,7 @@ function CalendarView({ accounts, entries, today, yearMonth }: {
                                             data-iso={day.iso}
                                             tabIndex={selected ? 0 : -1}
                                             aria-selected={selected}
-                                            aria-label={dayAriaLabel(day)}
+                                            aria-label={dayAriaLabel(day, viewOf)}
                                             disabled={!day.inMonth}
                                             onClick={() => setSelectedIso(day.iso)}
                                             className={cn(
@@ -188,11 +192,11 @@ function CalendarView({ accounts, entries, today, yearMonth }: {
                                                 return (
                                                     <span
                                                         key={entry.id}
-                                                        title={`${entry.concept} · ${CATEGORY_LABELS[entry.category]} · ${entry.amount === null ? 'sin valor' : formatMoney(entry.amount)}`}
+                                                        title={`${entry.concept} · ${viewOf(entry).label} · ${entry.amount === null ? 'sin valor' : formatMoney(entry.amount)}`}
                                                         className={cn(
                                                             // Dos líneas: el concepto usa todo el ancho de la celda y el monto va debajo.
                                                             'flex min-w-0 flex-col items-stretch rounded-md px-1.5 py-1 text-xs leading-4 font-medium',
-                                                            CATEGORY_STYLES[entry.category].pill,
+                                                            TONE_STYLES[viewOf(entry).tone].pill,
                                                             late && 'shadow-[inset_0_0_0_1.5px_var(--ft-neg-dot)]',
                                                         )}
                                                     >
@@ -247,7 +251,7 @@ function CalendarView({ accounts, entries, today, yearMonth }: {
                                         data-iso={day.iso}
                                         tabIndex={day.iso === selectedIso ? 0 : -1}
                                         aria-selected={day.iso === selectedIso}
-                                        aria-label={dayAriaLabel(day)}
+                                        aria-label={dayAriaLabel(day, viewOf)}
                                         disabled={!day.inMonth}
                                         onClick={() => setSelectedIso(day.iso)}
                                         className={cn(
@@ -269,7 +273,7 @@ function CalendarView({ accounts, entries, today, yearMonth }: {
                                             {day.entries.slice(0, day.spends.length > 0 ? 2 : 3).map((entry) => (
                                                 <span
                                                     key={entry.id}
-                                                    className={cn('size-1.5 rounded-full', CATEGORY_STYLES[entry.category].dot, entry.isPaid && 'opacity-40')}
+                                                    className={cn('size-1.5 rounded-full', TONE_STYLES[viewOf(entry).tone].dot, entry.isPaid && 'opacity-40')}
                                                 />
                                             ))}
                                             {day.spends.length > 0 ? (
@@ -316,6 +320,7 @@ function CalendarView({ accounts, entries, today, yearMonth }: {
                                 <EntryLine
                                     key={entry.id}
                                     accountName={accountOf(entry)}
+                                    categoryLabel={viewOf(entry).label}
                                     entry={entry}
                                     late={isEntryOverdue(entry, yearMonth, today)}
                                     yearMonth={yearMonth}
@@ -352,6 +357,7 @@ function CalendarView({ accounts, entries, today, yearMonth }: {
                                 <EntryLine
                                     key={entry.id}
                                     accountName={accountOf(entry)}
+                                    categoryLabel={viewOf(entry).label}
                                     entry={entry}
                                     late={isEntryOverdue(entry, yearMonth, today)}
                                     yearMonth={yearMonth}

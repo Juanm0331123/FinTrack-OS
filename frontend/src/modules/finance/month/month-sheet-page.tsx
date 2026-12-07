@@ -315,7 +315,7 @@ function MonthSheetView({ sheet, yearMonth }: { sheet: MonthSheet; yearMonth: st
                         benefitsRate={settings.benefitsRate}
                         pocketLeftover={pocketLeftover}
                     />
-                    <CategoryBreakdown totals={summary.byCategory} />
+                    <CategoryBreakdown entries={sheet.entries} />
                     <AccountBreakdown totals={summary.byAccount} />
                 </div>
             </div>

@@ -11,9 +11,11 @@ import { monthLabel, monthName } from '../domain/year-month'
 import { useSelectedMonth } from '../hooks/use-selected-month'
 import { useDebts, useMonthSummary, useSettings, useSheet } from '../hooks/use-workbook-data'
 import { formatMoney, formatPercent } from '../lib/format'
+import type { HelpTopic } from '../lib/help-texts'
 import { useWorkbookActions } from '../store/workbook-context'
 import { FtButton, ftInlineActionClassName } from '../ui/button'
 import { Segmented, Switch } from '../ui/fields'
+import { HelpTip } from '../ui/help-tip'
 import { EmptyState, PageHeader } from '../ui/layout-parts'
 import { Panel } from '../ui/panel'
 import { DebtDrawer, type DebtEditorTarget } from './debt-drawer'
@@ -71,7 +73,10 @@ function StrategyCard({ hasSheet, plan, yearMonth }: { hasSheet: boolean; plan: 
                     </p>
                 ) : null}
                 <div className="mt-1 flex w-full flex-col gap-1.5">
-                    <span className="text-[13px] font-medium text-ft-ink-2">Estrategia de prioridad</span>
+                    <span className="flex items-center gap-1.5 text-[13px] font-medium text-ft-ink-2">
+                        Estrategia de prioridad
+                        <HelpTip topic="strategy" />
+                    </span>
                     <Segmented
                         label="Estrategia de prioridad"
                         options={STRATEGY_OPTIONS}
@@ -90,13 +95,16 @@ function StrategyCard({ hasSheet, plan, yearMonth }: { hasSheet: boolean; plan: 
             </div>
             <dl className="grid grid-cols-2 gap-px bg-ft-line-soft">
                 {[
-                    { label: 'Disponible del mes', value: formatMoney(plan.available) },
-                    { label: 'Colchón mínimo', value: formatMoney(plan.cushion) },
-                    { label: 'Bolsa extra', tone: 'pos', value: formatMoney(plan.pool) },
-                    { label: 'Te queda después de pagar', value: formatMoney(plan.availableAfterRecommended) },
+                    { help: 'available', label: 'Disponible del mes', value: formatMoney(plan.available) },
+                    { help: 'cushion', label: 'Colchón mínimo', value: formatMoney(plan.cushion) },
+                    { help: 'extraPool', label: 'Bolsa extra', tone: 'pos', value: formatMoney(plan.pool) },
+                    { help: 'leftAfterDebts', label: 'Te queda después de pagar', value: formatMoney(plan.availableAfterRecommended) },
                 ].map((item) => (
                     <div key={item.label} className="flex flex-col justify-start gap-1 bg-white px-5 py-4">
-                        <dt className="text-[12.5px] text-ft-ink-3">{item.label}</dt>
+                        <dt className="flex items-center gap-1.5 text-[12.5px] text-ft-ink-3">
+                            {item.label}
+                            <HelpTip topic={item.help as HelpTopic} />
+                        </dt>
                         <dd className={cn('text-xl font-semibold text-ft-ink tabular', item.tone === 'pos' && 'text-ft-pos')}>
                             {item.value}
                         </dd>

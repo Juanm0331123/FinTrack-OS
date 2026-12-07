@@ -372,6 +372,12 @@
   --color-cat-other: var(--cat-other);
   --color-cat-other-soft: var(--cat-other-soft);
   --color-cat-other-fill: var(--cat-other-fill);
+  --color-cat-teal: var(--cat-teal);
+  --color-cat-teal-soft: var(--cat-teal-soft);
+  --color-cat-teal-fill: var(--cat-teal-fill);
+  --color-cat-indigo: var(--cat-indigo);
+  --color-cat-indigo-soft: var(--cat-indigo-soft);
+  --color-cat-indigo-fill: var(--cat-indigo-fill);
   --color-chart-income: var(--chart-income);
   --color-chart-expense: var(--chart-expense);
 }
@@ -427,6 +433,13 @@
   --cat-other: #475467;
   --cat-other-soft: #f2f4f7;
   --cat-other-fill: #667085;
+  /* Colores extra para categorías propias (Fase 3): tinta y relleno con 3:1 o más sobre blanco. */
+  --cat-teal: #107569;
+  --cat-teal-soft: #f0fdf9;
+  --cat-teal-fill: #0e9384;
+  --cat-indigo: #3538cd;
+  --cat-indigo-soft: #eef4ff;
+  --cat-indigo-fill: #6172f3;
   --chart-income: #2453d6;
   --chart-expense: #f63d68;
   --background: var(--ft-canvas);
