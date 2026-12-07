@@ -289,7 +289,7 @@ All values are defined once as primitives in `:root` (`frontend/src/app/globals.
 - **Gradient text:** `text-brand-gradient` (deep) for large text (≥ 24px) on any light surface, ≥ 3.47:1 even on Panel Strong. The retained `text-brand-gradient-light` utility requires 42px or larger over Access Hover (#f7f9fd) or lighter, where its stops give 3.03–3.24:1; on Ground they drop to 2.97:1 and fail. The current compact scale tops out at 40px, so use the deep utility for headline text and reserve the light stops for decoration.
 
 ### Categories (workspace)
-The six expense categories keep their validated trios (ink for pill text, wash for pill fill, fill for dots and bars): **Subscription Violet** (#6941c6 / #f4f3ff / #7a5af8), **Fixed Sky** (#026aa2 / #f0f9ff / #0086c9), **Pocket Amber** (#b54708 / #fffaeb / #dc6803), **Savings Green** (#067647 / #ecfdf3 / #079455), **Debt Magenta** (#c11574 / #fdf2fa / #dd2590), **Other Slate** (#475467 / #f2f4f7 / #667085). **Chart pair:** income in Blue (#2453d6), expenses in **Chart Rose** (#f63d68).
+The six expense categories keep their validated trios (ink for pill text, wash for pill fill, fill for dots and bars): **Subscription Violet** (#6941c6 / #f4f3ff / #7a5af8), **Fixed Sky** (#026aa2 / #f0f9ff / #0086c9), **Pocket Amber** (#b54708 / #fffaeb / #dc6803), **Savings Green** (#067647 / #ecfdf3 / #079455), **Debt Magenta** (#c11574 / #fdf2fa / #dd2590), **Other Slate** (#475467 / #f2f4f7 / #667085). Own categories (2026-12-06) choose from five colors: Violet, Sky and Slate above plus **Teal** (#107569 / #f0fdf9 / #0e9384) and **Indigo** (#3538cd / #eef4ff / #6172f3); ink on wash measures 5.34:1 (Teal) and 7.32:1 (Indigo), fills 3.80:1 and 4.03:1 on Sheet. Amber, Green and Magenta stay reserved for Bolsillo, Ahorro and Deuda, which keep fixed names. **Chart pair:** income in Blue (#2453d6), expenses in **Chart Rose** (#f63d68).
 
 ### Contrast matrix
 Measured WCAG ratios (normal text needs 4.5:1, large text and control boundaries 3:1).
@@ -455,7 +455,7 @@ Sizes (symbol height / wordmark): `sm` 28px / 16px, `md` 36px / 18px, `lg` 44px 
 ### Status badges and category pills
 - **Payment badge:** 28px pill with a 6px dot and a word: Pagado (Positive), Pendiente (Sheet with Edge), Vencido (Negative). The badge is the toggle; its accessible name states the state and the action.
 - **Pocket badge:** remaining amount and pace («Quedan 245k», «Excedido 30k», «Sin gastos»); pockets never show a paid toggle.
-- **Category pill:** 24px pill with the category wash, ink text and a 6px fill dot. **Status pill:** 26px next to the month title with an icon.
+- **Category pill:** 24px pill with the category wash, ink text and a 6px fill dot; a long own name truncates inside the pill. **Status pill:** 26px next to the month title with an icon.
 - **Informative badge (public):** `Badge variant="accent"`: opaque Blue Wash fill and Blue Hover text (7.6:1) at 12px, so it holds AA over the gradient washes («Primera base visual», «Acceso seguro»). Never a translucent `bg-primary/10`.
 
 ### Navigation
@@ -466,6 +466,8 @@ Sizes (symbol height / wordmark): `sm` 28px / 16px, `md` 36px / 18px, `lg` 44px 
 ### Dialogs and drawers
 - **Drawer:** right-hand Sheet up to 460px, slides in 220ms and out 160ms with cubic-bezier(0.22, 1, 0.36, 1); scrim fades 200ms in and 150ms out. Changes save as they are made.
 - **Wizard in a drawer:** creating a debt uses a guided flow inside the same Drawer instead of a long form. «Paso N de 5» (announced politely), a five-segment progress bar and a 20px step title that takes focus when the step changes; one question per step in plain language, with an example computed from the person's own numbers on a Primary soft panel; a summary step with «Cambiar» links back to each step and optional settings folded under a disclosure. The footer sticks to the bottom with Cancelar or Atrás on the left and Siguiente or the final action on the right; Siguiente validates the step natively before advancing, and nothing saves until the summary. Editing an existing record keeps the auto-saving form.
+- **Category editor:** Settings › Categorías lists own categories (pill, type word, Editar and Quitar icon buttons), archived ones with Restaurar and the fixed ones with their description. «Nueva categoría» and Editar open a Drawer with Nombre, «¿Qué tipo de gasto es?» (Gasto / Suscripción segmented control), five color swatches as a radio group (44px targets, Ink ring when selected, focus outline on the swatch) and a live pill preview; it saves on Crear categoría or Guardar cambios.
+- **Help toggletip «?»:** a 20px CircleHelp button in Ink Tertiary next to a label, never inside the `<label>`, with a 44px invisible hit area. It opens on tap, click or Enter (hover alone never reveals content) a white popover up to 288px wide with a semibold title and one or two plain-language sentences; Escape or tapping outside closes it and focus returns to the button. Its accessible name is «Qué es …». Texts live in one glossary so a term is explained the same way everywhere.
 - **Confirmation dialog:** centered Sheet, 11.2px radius, Drawer shadow, the destructive action in Danger style.
 - **Both:** focus moves inside on open, is trapped, returns to the trigger on close; Escape closes; the title names the task.
 
