@@ -28,7 +28,7 @@ Preparado el 11 de octubre de 2026 contra `main`, commit `91d42bdd47f3930c1fb49d
 - El **colchón mínimo** es el objetivo de disponible que configura la persona; no es un fondo separado ni una garantía de reserva.
 - El plan de deudas calcula recomendaciones con las entradas y supuestos del usuario; no ejecuta pagos ni asegura resultados.
 - La demostración debe mostrar los presupuestos de los bolsillos una sola vez en el total de gastos. Sus consumos interiores no son gastos adicionales en ese total.
-- No anunciar sincronización bancaria, exportación a Excel, funcionamiento sin conexión, borrado inmediato, asesoría profesional, disponibilidad garantizada o seguridad absoluta.
+- No anunciar sincronización bancaria, importación de Excel, funcionamiento sin conexión, borrado inmediato, asesoría profesional, disponibilidad garantizada o seguridad absoluta.
 - No introducir cifras de usuarios, testimonios, logos de clientes, estrellas, sellos o ahorros prometidos.
 
 ## 2. Contenido por sección, en orden
@@ -214,7 +214,7 @@ El orden conserva las anclas de la propuesta visual y añade un bloque explícit
 
 **¿Puedo importar o descargar un archivo de Excel?**
 
-> La aplicación no ofrece actualmente importación ni exportación de archivos Excel para usuarios. El registro se realiza dentro de FinTrack OS.
+> Puedes descargarlo. En Resumen anual, «Descargar Excel» arma un archivo con los meses que elijas: una hoja por mes con sus totales en fórmulas, el resumen y tus deudas. Por ahora no se puede importar un Excel; el registro se hace dentro de FinTrack OS.
 
 **¿Cuánto cuesta?**
 
@@ -341,7 +341,7 @@ Rutas relativas a la raíz del repositorio. La inspección verifica que el conte
 | Registro, verificación y proveedores habilitados | `frontend/src/modules/auth/register/register-form.tsx`; `auth-social-buttons.tsx`; `email-verification-form.tsx` | OAuth y envío reales no se validaron en esta tarea; no nombrar un proveedor como necesariamente disponible. |
 | Guardado y recuperación de errores | `frontend/src/modules/finance/shell/save-indicator.tsx`; `store/save-queue.ts` | No garantiza guardado sin red ni soporte offline. |
 | Montos en COP y precisión diferenciada | `PRODUCT.md`; `frontend/src/modules/finance/lib/format.ts`; `domain/money.ts` | Entrada en pesos enteros; cálculo y persistencia pueden conservar centavos. |
-| Ausencia actual de importación/exportación Excel para usuarios | Inspección de rutas `frontend/src/app`, módulos de finanzas y búsqueda en `frontend/src`, `backend/src`, `backend/scripts` | Existe un importador administrativo de workbook JSON (`backend/scripts/import-workbook.ts`), que no es una función pública de Excel. |
+| Exportación a Excel sí; importación no | `frontend/src/modules/finance/export/` (desde el 2026-12-11, Resumen anual › «Descargar Excel»); búsqueda de importación en `frontend/src`, `backend/src`, `backend/scripts` | Exporta meses con hoja, resumen y deudas; no importa archivos. Existe un importador administrativo de workbook JSON (`backend/scripts/import-workbook.ts`), que no es una función pública de Excel. |
 | Gratuidad actual, SaaS futuro, persona natural en Colombia y correo | Confirmaciones del Project Owner; `docs/landing-direccion-visual.md`; `docs/landing-contenido-legal.md` | No precio, fecha comercial, gratuidad permanente o identidad legal inferida. |
 | Destinos de registro y login | `frontend/src/shared/config/routes.ts`; `frontend/src/app/(auth)/register/page.tsx`; `frontend/src/app/(auth)/login/page.tsx` | Rutas legales y anclas de esta landing todavía propuestas. |
 
@@ -372,7 +372,7 @@ Los detalles operativos y su criterio de cierre están en la sección 5 del borr
 
 - Inspección de `git status`, diff, producto, propuesta visual y borrador legal.
 - Inspección de rutas, modelo y pantallas de finanzas, registro y estado de guardado.
-- Búsqueda de exportación/importación Excel e integraciones bancarias en el código de producto y scripts; no se identificó una función pública de esas características.
+- Búsqueda de exportación/importación Excel e integraciones bancarias en el código de producto y scripts; al redactar no existía ninguna. La exportación a Excel se agregó el 2026-12-11; la importación y las integraciones bancarias siguen sin existir.
 - Revisión editorial con la referencia `clarify` de Impeccable: verbos concretos, terminología consistente y límites explícitos.
 - Comprobación aritmética de la muestra sintética mediante aserciones en Python; queda pendiente obtenerla a través del dominio al crear el fixture.
 - Comprobación de UTF-8, ausencia de espacios finales y especificación de un único `h1`.

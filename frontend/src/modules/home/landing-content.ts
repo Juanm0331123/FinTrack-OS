@@ -71,7 +71,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     },
     {
         question: '¿Puedo importar o descargar un archivo de Excel?',
-        answer: 'La aplicación no ofrece actualmente importación ni exportación de archivos Excel para usuarios. El registro se realiza dentro de FinTrack OS.',
+        answer: 'Puedes descargarlo. En Resumen anual, «Descargar Excel» arma un archivo con los meses que elijas: una hoja por mes con sus totales en fórmulas, el resumen y tus deudas. Por ahora no se puede importar un Excel; el registro se hace dentro de FinTrack OS.',
     },
     {
         question: '¿Cuánto cuesta?',

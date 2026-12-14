@@ -1,16 +1,18 @@
 'use client'
 
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 
 import { APP_ROUTES } from '@/shared/config/routes'
 import { cn } from '@/shared/lib/utils'
 import { computeSummaryRows, summarizeYear } from '../domain/annual-summary'
 import { monthLabel } from '../domain/year-month'
+import { ExcelExportDrawer } from '../export/excel-export-drawer'
+import { exportableMonths } from '../export/export-range'
 import { useToday } from '../hooks/use-today'
-import { useAccounts, useSettings, useSheets } from '../hooks/use-workbook-data'
+import { useAccounts, useCategories, useDebts, useSettings, useSheets } from '../hooks/use-workbook-data'
 import { formatMoney } from '../lib/format'
 import type { HelpTopic } from '../lib/help-texts'
 import { FtButton } from '../ui/button'
@@ -35,6 +37,11 @@ export function SummaryPage() {
     const sheets = useSheets()
     const settings = useSettings()
     const accounts = useAccounts()
+    const categories = useCategories()
+    const debts = useDebts()
+    // El panel se monta de nuevo en cada apertura (key) para proponer el rango del año que se ve.
+    const [exporter, setExporter] = useState({ key: 0, open: false })
+    const [exportMessage, setExportMessage] = useState<string | null>(null)
     const year = parseYear(searchParams.get('year')) ?? (today ? Number(today.slice(0, 4)) : null)
 
     const allRows = useMemo(
@@ -42,6 +49,11 @@ export function SummaryPage() {
         [accounts, settings, sheets],
     )
     const summary = useMemo(() => (year === null ? null : summarizeYear(allRows, year)), [allRows, year])
+    const months = useMemo(() => exportableMonths(sheets), [sheets])
+    const workbook = useMemo(
+        () => (settings && accounts && debts ? { accounts, categories, debts, settings, sheets } : null),
+        [accounts, categories, debts, settings, sheets],
+    )
 
     if (year === null || !summary || !settings) {
         return null
@@ -56,6 +68,17 @@ export function SummaryPage() {
                 subtitle="Ingresos, gastos, colchón y ahorro de cada mes"
                 actions={
                     <>
+                        <FtButton
+                            variant="secondary"
+                            disabled={months.length === 0 || !workbook}
+                            onClick={() => {
+                                setExportMessage(null)
+                                setExporter((current) => ({ key: current.key + 1, open: true }))
+                            }}
+                        >
+                            <Download aria-hidden="true" />
+                            Descargar Excel
+                        </FtButton>
                         {year > MIN_YEAR ? (
                             <FtButton asChild variant="ghost" size="icon">
                                 <Link href={href(year - 1)} aria-label={`Año anterior: ${year - 1}`}>
@@ -73,6 +96,28 @@ export function SummaryPage() {
                     </>
                 }
             />
+
+            {exportMessage ? (
+                <p role="status" className="-mt-2 text-sm text-ft-ink-2">
+                    {exportMessage}
+                </p>
+            ) : null}
+
+            {workbook && months.length > 0 ? (
+                <ExcelExportDrawer
+                    key={exporter.key}
+                    open={exporter.open}
+                    onOpenChange={(open) => setExporter((current) => ({ ...current, open }))}
+                    onDownloaded={(fileName) => {
+                        setExporter((current) => ({ ...current, open: false }))
+                        setExportMessage(`Listo: ${fileName} quedó en tus descargas.`)
+                    }}
+                    months={months}
+                    today={today}
+                    workbook={workbook}
+                    year={year}
+                />
+            ) : null}
 
             {summary.rows.length === 0 ? (
                 <Panel>
