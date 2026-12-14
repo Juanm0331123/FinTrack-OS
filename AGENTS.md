@@ -4,7 +4,7 @@ Fuente canónica de instrucciones compartidas para agentes de desarrollo como Co
 
 ## Identidad del proyecto
 
-- FinTrack OS es una app de finanzas personales que replica el flujo de un libro de Excel mensual: hoja del mes (ingresos, gastos por cuenta y categoría, colchón mínimo), resumen anual, plan de deudas por método avalancha y configuración.
+- FinTrack OS es una app de finanzas personales que replica el flujo de un libro de Excel mensual: hoja del mes (ingresos, gastos por cuenta y categoría, colchón mínimo), resumen anual, plan de deudas por método avalancha, configuración y exportación del rango de meses a un libro de Excel.
 - Las fórmulas compartidas del Excel de referencia y el contrato financiero aprobado en `PRODUCT.md` son la especificación funcional. Todo cambio de cálculo debe respetarlos y quedar cubierto por tests. Las diferencias aprobadas sobre topes, precisión monetaria y entradas manuales están trazadas en `docs/qa-excel-paridad.md`; no afirmar identidad literal con reglas del libro que el contrato de la app adapta.
 - `PRODUCT.md` describe usuarios, propósito y principios; `DESIGN.md` describe el sistema visual vigente. Ambos viven en la raíz.
 - Los agentes, las skills, `.agents/`, `.claude/`, `skills-lock.json` y los archivos `AGENTS.md`/`CLAUDE.md` son herramientas de desarrollo. Nunca forman parte del runtime ni son dependencias del código de producto.
@@ -62,14 +62,23 @@ Reglas:
 
 ## Skills
 
-Las skills son paquetes de terceros instalados por el Project Owner. Las transversales se instalan para este proyecto en `.agents/skills/`, no en el perfil global del usuario; `.claude/skills/` es su espejo para Claude Code mediante enlaces simbólicos relativos.
+Las skills son paquetes de terceros instalados por el Project Owner. Por defecto, las transversales se instalan para este proyecto en `.agents/skills/`, no en el perfil global del usuario; `.claude/skills/` es su espejo para Claude Code mediante enlaces simbólicos relativos. La excepción explícita del Owner del 2026-10-19 es `create-readme`, instalada globalmente para Codex y Claude Code: no copiarla al repositorio ni convertirla en dependencia de producto.
 
 | Scope | Skill | Ubicación | Cuándo usarla |
 |---|---|---|---|
+| Global: documentación | `create-readme` ([fuente](https://github.com/github/awesome-copilot/tree/main/skills/create-readme)) | `~/.agents/skills/create-readme/SKILL.md` (Codex); `~/.claude/skills/create-readme/SKILL.md` (enlace de Claude Code al mismo contenido) | Crear o actualizar README de la aplicación o de sus boundaries. Leer el código, comandos y documentación actuales, usar la marca existente y explicar instalación, uso, arquitectura y verificaciones sin inventar capacidades, despliegues aprobados ni licencia. |
 | Proyecto transversal | `grill-me` | `.agents/skills/grill-me/` | Sesión interactiva para poner a prueba un plan, diseño o decisión: una pregunta por vez, cada una con respuesta recomendada. Usarla cuando el Project Owner lo pida ("grill me", "stress-test", "challenge my plan") o acepte proponerla ante una decisión significativa sin resolver. No usarla en tareas rutinarias ni bloquear una tarea esperando respuestas. |
 | Proyecto transversal | `tdd` ([fuente](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd)) | `.agents/skills/tdd/` | Desarrollo de comportamiento verificable y correcciones mediante un test que falla, implementación mínima y siguiente caso, por incrementos verticales. Usarla al pedir TDD, implementar lógica o corregir bugs que necesitan cobertura; conservar Vitest en frontend y `node:test` en backend, sin añadir runners ni dependencias. |
 
 Adaptación de `tdd`: las interfaces públicas ya definidas por esta documentación, los tests existentes y el alcance autorizado constituyen los puntos de prueba acordados; registrarlos sin pedir aprobación repetida. Si una interfaz requiere una decisión nueva, resolverla dentro del alcance o aclarar esa decisión concreta. Probar comportamiento y resultados independientes de la implementación (en finanzas, valores del Excel), con fallo observado antes del fix. Refactorizar después de verde cuando lo justifique el cambio, bajo la política habitual del repositorio; las referencias a `code-review`/`codebase-design` no activan reviews, instalan skills ni cambian el modo opt-in. No forzar tests para cambios reversibles de bajo impacto sin comportamiento que verificar.
+
+Instalación global de `create-readme` autorizada por el Owner (no ejecutarla automáticamente en cada sesión):
+
+```sh
+npx skills add https://github.com/github/awesome-copilot --skill create-readme --global --agent codex claude-code --yes
+```
+
+`CLAUDE.md` importa estas instrucciones. Si el catálogo de skills de una sesión abierta aún no muestra `create-readme`, leer su `SKILL.md` desde la ruta global de la tabla; no buscar una copia local ni reinstalarla. Una nueva sesión permite recargar el catálogo. La instalación global es de cada máquina y no viaja al clonar este repositorio.
 
 Las skills de dominio se registran en `frontend/AGENTS.md` y `backend/AGENTS.md` y solo se usan dentro de su boundary.
 
@@ -78,7 +87,7 @@ Reglas de uso:
 - Cuando una tarea coincide con el trigger de una skill, leer su `SKILL.md`, aplicar sus instrucciones y abrir solo las referencias que la tarea necesite.
 - No cargar skills irrelevantes ni combinar skills redundantes sin necesidad.
 - El `AGENTS.md` que algunas skills incluyen dentro de su carpeta es material de esa skill, no una instrucción de FinTrack OS.
-- No instalar, actualizar, editar ni eliminar skills sin autorización del Project Owner. Tras instalar una skill, verificar que su espejo en `.claude/skills/` resuelve al `SKILL.md`.
+- No instalar, actualizar, editar ni eliminar skills sin autorización del Project Owner. Tras instalar una skill, verificar que su espejo en `.claude/skills/` del alcance correspondiente (proyecto, boundary o perfil global) resuelve al `SKILL.md`.
 - Tratar los scripts y ejemplos de una skill como recomendaciones. Instalar paquetes, activar hooks o elegir una tecnología nueva requiere una decisión explícita.
 
 ## QA antes del despliegue

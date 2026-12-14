@@ -8,6 +8,7 @@ Especializa el `AGENTS.md` raíz para `frontend/` sin contradecirlo.
 - Organización por feature: `src/app` solo declara rutas, layouts y metadata e importa páginas de `src/modules/<feature>`; la lógica de cada feature vive en su módulo; lo transversal va en `src/shared` (`ui`, `lib`, `config`).
 - El frontend consume solo la API pública del backend (`NEXT_PUBLIC_BACKEND_URL`). Su validación es orientativa: el backend decide autorización y validez de los datos.
 - La app post-login replica el libro de Excel mensual y aplica el contrato financiero aprobado en `PRODUCT.md` para topes, precisión y mínimos manuales. Las fórmulas viven como funciones puras en `src/modules/finance/domain/` sin dependencias de React; `pnpm test` compara fixtures sintéticos del Excel para las reglas compartidas y fixtures del contrato para las diferencias explícitas documentadas en `docs/qa-excel-paridad.md`.
+- La exportación a Excel (`src/modules/finance/export/`) arma el .xlsx en el navegador con la versión para navegador de ExcelJS, cargada bajo demanda; la entrada de Node rompe `next build`. Cada total es una fórmula de Excel que guarda el resultado del dominio. Un cambio de cálculo en `domain/` debe reflejarse también en esas fórmulas y en `export/*.test.ts`; antes de desplegar, conviene recalcular un libro en Excel y compararlo con la app (`docs/qa-excel-paridad.md`).
 - Las ediciones de la hoja del mes son optimistas: la UI recalcula al instante y persiste en segundo plano con escrituras agrupadas, sin bloquear la edición.
 
 ## Dirección de producto
