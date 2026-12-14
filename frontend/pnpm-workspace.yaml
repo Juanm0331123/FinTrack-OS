@@ -26,3 +26,7 @@ overrides:
   zod@<4.6.6: 4.6.7
   # GHSA-ghv9-86vm-4v8m (crítico, Windows) en cross-spawn de herramientas de desarrollo.
   cross-spawn@>=7 <7.1.0: 7.1.2
+  # GHSA-2756-j7rr-9464 (alto) en unzipper, que ExcelJS solo usa para leer libros por streaming en
+  # Node; la app solo escribe el .xlsx en el navegador. uuid (v4) y glob de archiver quedan con
+  # avisos moderados que no aplican: no se usan v3/v5/v6 con buffer ni patrones ignore absolutos.
+  unzipper@<0.12.5: 0.12.5
